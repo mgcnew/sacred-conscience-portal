@@ -27,18 +27,8 @@ const Auth: React.FC = () => {
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
 
-  // Seguir tema do sistema na página de auth
-  useEffect(() => {
-    const root = document.documentElement;
-    const hadDark = root.classList.contains('dark');
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    root.classList.remove('dark', 'light');
-    root.classList.add(systemDark ? 'dark' : 'light');
-    return () => {
-      root.classList.remove('dark', 'light');
-      root.classList.add(hadDark ? 'dark' : 'light');
-    };
-  }, []);
+  // A tela de entrada segue o tema do app (claro por padrão), como as
+  // outras. Antes ela forçava o tema do sistema.
 
   useEffect(() => {
     if (user) navigate(from, { replace: true });

@@ -18,11 +18,23 @@ const initialState: ThemeProviderState = {
     setTheme: () => null,
 };
 
+// Pergaminho no claro, verde-noite da mata no escuro.
+const COR_DA_BARRA = { light: "#f4ede1", dark: "#0e1613" } as const;
+
+/** A barra de status do celular acompanha o tema aplicado, não o do sistema. */
+function pintarBarraDeStatus(tema: "light" | "dark") {
+    document
+        .querySelectorAll('meta[name="theme-color"]')
+        .forEach((meta) => meta.setAttribute("content", COR_DA_BARRA[tema]));
+}
+
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
 
 export function ThemeProvider({
     children,
-    defaultTheme = "system",
+    // Claro por padrão: quem nunca escolheu abre no modo diurno. Quem já
+    // escolheu (inclusive "sistema") mantém a escolha, que fica no storage.
+    defaultTheme = "light",
     storageKey = "vite-ui-theme",
 }: ThemeProviderProps) {
     const [theme, setTheme] = useState<Theme>(
@@ -41,10 +53,12 @@ export function ThemeProvider({
                 : "light";
 
             root.classList.add(systemTheme);
+            pintarBarraDeStatus(systemTheme);
             return;
         }
 
         root.classList.add(theme);
+        pintarBarraDeStatus(theme);
     }, [theme]);
 
     const value = {

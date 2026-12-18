@@ -18,9 +18,10 @@ export const APP_CONFIG = {
   // Cores do tema (usadas no PWA manifest e meta tags)
   // Só alimentam o manifest do PWA: theme_color pinta a barra de status quando o
   // app roda instalado, background_color é o fundo da splash do Android.
-  // Ambos seguem o forest-night do index.html para não haver piscada de cor na abertura.
-  themeColor: '#0e1613',
-  backgroundColor: '#0e1613',
+  // Ambos seguem o pergaminho do index.html (o app abre no claro) para não
+  // haver piscada de cor na abertura.
+  themeColor: '#f4ede1',
+  backgroundColor: '#f4ede1',
   
   // Contatos
   contacts: {
