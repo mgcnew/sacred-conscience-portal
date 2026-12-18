@@ -66,7 +66,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
 
   if (centered) {
     return (
-      <div className={cn('text-center mb-8 md:mb-12 animate-fade-in', className)}>
+      <div className={cn('text-center mb-8 md:mb-12', className)}>
         {Icon && (
           <div
             className={cn(
@@ -93,7 +93,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-col md:flex-row md:items-center md:justify-between gap-4 animate-fade-in',
+        'flex flex-col md:flex-row md:items-center md:justify-between gap-4',
         s.gap,
         className
       )}

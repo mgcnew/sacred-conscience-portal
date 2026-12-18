@@ -68,7 +68,7 @@ const TestimonialCard = ({
         <div
             className={cn(
                 'mb-4 md:mb-6',
-                isNew && 'animate-in fade-in slide-in-from-bottom-4 duration-500'
+                isNew && 'animate-in fade-in duration-200'
             )}
             style={{ animationDelay: isNew ? `${(index % 10) * 50}ms` : undefined }}
         >

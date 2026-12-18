@@ -82,7 +82,7 @@ const Emergencia: React.FC = () => {
 
           {/* Self-Regulation Tools */}
           <div className="grid md:grid-cols-2 gap-6">
-            <Card className="animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+            <Card className="animate-fade-in-up">
               <CardHeader>
                 <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center mb-2">
                   <Wind className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -100,7 +100,7 @@ const Emergencia: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="animate-fade-in-up" style={{ animationDelay: '200ms' }}>
+            <Card className="animate-fade-in-up">
               <CardHeader>
                 <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center mb-2">
                   <Anchor className="w-5 h-5 text-amber-700 dark:text-amber-400" />
@@ -122,7 +122,7 @@ const Emergencia: React.FC = () => {
           </div>
 
           {/* Reassurance Text */}
-          <Card className="bg-muted/30 animate-fade-in-up" style={{ animationDelay: '300ms' }}>
+          <Card className="bg-muted/30 animate-fade-in-up">
             <CardContent className="pt-6">
               <h3 className="font-display text-lg font-medium mb-2">Lembre-se:</h3>
               <p className="text-muted-foreground leading-relaxed">

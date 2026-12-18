@@ -14,6 +14,7 @@ import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt';
 import CompleteProfileModal from '@/components/shared/CompleteProfileModal';
 import PWAUpdatePrompt from '@/components/shared/PWAUpdatePrompt';
 import { ScrollToTop } from '@/components/ui/scroll-to-top';
+import TransicaoDePagina from '@/components/layout/TransicaoDePagina';
 import { useUserAnamnese, useMeuPerfil } from '@/hooks/queries/useProfiles';
 import { useCheckPermissao } from '@/components/auth/PermissionGate';
 
@@ -220,9 +221,7 @@ const MainLayout: React.FC = () => {
         {isLeituraPage ? (
           <Outlet />
         ) : (
-          <div key={location.pathname} className="page-transition">
-            <Outlet />
-          </div>
+          <TransicaoDePagina />
         )}
       </main>
 

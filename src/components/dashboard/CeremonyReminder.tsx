@@ -61,7 +61,7 @@ const CeremonyReminder: React.FC = () => {
   }
 
   return (
-    <Card className="mb-8 border-amber-500/30 bg-amber-500/5 animate-fade-in-up">
+    <Card className="mb-8 border-amber-500/30 bg-amber-500/5">
       <CardContent className="p-4 md:p-6">
         {/* Header */}
         <div className="flex items-center gap-3 mb-4">

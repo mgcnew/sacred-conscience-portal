@@ -90,8 +90,7 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
       {cerimonias.map((cerimonia, index) => (
         <Card
           key={cerimonia.id}
-          className="flex flex-col overflow-hidden rounded-2xl border-border/70 bg-card shadow-none opacity-0 animate-fade-in-up content-auto"
-          style={{ animationDelay: `${Math.min(index * 50, 300)}ms` }}
+          className="flex flex-col overflow-hidden rounded-2xl border-border/70 bg-card shadow-none content-auto"
         >
           {/* Foto inteira, sem o véu preto que a escurecia. O título saiu de
               cima da foto: agora fica legível sem sombra nenhuma. Sem foto,
