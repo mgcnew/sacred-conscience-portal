@@ -2,12 +2,11 @@ import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react'
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
-  Image, Upload, X, Loader2, Calendar, Trash2, Edit2, Check, Play,
+  Upload, X, Loader2, Calendar, Trash2, Edit2, Check, Play,
   ChevronLeft, ChevronRight, Tag, Minimize2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -341,7 +340,6 @@ function UploadDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
     return (
       <Drawer open={isOpen} onOpenChange={handleClose}>
         <DrawerContent className="max-h-[90vh]">
-          <div className="mx-auto w-12 h-1.5 rounded-full bg-muted-foreground/20 mb-2" />
           <DrawerHeader>
             <DrawerTitle className="flex items-center gap-2">
               <Upload className="w-5 h-5 text-primary" />
@@ -530,9 +528,9 @@ function Lightbox({
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+                      <AlertDialogTitle>Excluir esta mídia?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Esta ação não pode ser desfeita. A mídia será removida permanentemente.
+                        Ela sai da galeria para todos. Não dá para desfazer.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -618,7 +616,7 @@ const Galeria: React.FC = () => {
 
   return (
     <PageContainer maxWidth="xl">
-      <PageHeader icon={Image} title="Galeria" description="Momentos especiais das nossas cerimônias.">
+      <PageHeader illustration="galeria" title="Galeria" description="Momentos especiais das nossas cerimônias.">
         {canEdit && (
           <Button onClick={() => setIsUploadOpen(true)}>
             <Upload className="w-4 h-4 mr-2" /> Adicionar
@@ -645,11 +643,11 @@ const Galeria: React.FC = () => {
           </Select>
 
           {/* Toggle de agrupamento */}
-          <div className="flex items-center gap-0.5 bg-muted rounded-lg p-1 shrink-0">
+          <div className="flex shrink-0 items-center gap-1 rounded-full bg-muted/70 p-1">
             <button
               onClick={() => setAgrupamento('data')}
               className={cn(
-                'flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors',
+                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
                 agrupamento === 'data' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -658,7 +656,7 @@ const Galeria: React.FC = () => {
             <button
               onClick={() => setAgrupamento('cerimonia')}
               className={cn(
-                'flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors',
+                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
                 agrupamento === 'cerimonia' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -674,7 +672,7 @@ const Galeria: React.FC = () => {
         <div className="columns-2 sm:columns-3 lg:columns-4 gap-3">
           {skeletonHeights.map((h, i) => (
             <div key={i} className="break-inside-avoid mb-3">
-              <Skeleton className={cn('rounded-lg w-full', h)} />
+              <Skeleton className={cn('w-full rounded-xl', h)} />
             </div>
           ))}
         </div>
@@ -689,10 +687,10 @@ const Galeria: React.FC = () => {
                   ? <Calendar className="w-4 h-4 text-primary shrink-0" />
                   : <Tag className="w-4 h-4 text-primary shrink-0" />
                 }
-                <h2 className="text-base font-semibold truncate">{grupo.label}</h2>
-                <Badge variant="secondary" className="text-xs shrink-0">
+                <h2 className="truncate text-base font-semibold">{grupo.label}</h2>
+                <span className="shrink-0 text-sm text-muted-foreground">
                   {grupo.items.length} {grupo.items.length === 1 ? 'item' : 'itens'}
-                </Badge>
+                </span>
               </div>
 
               {/* Grid masonry */}
@@ -700,7 +698,7 @@ const Galeria: React.FC = () => {
                 {grupo.items.map((item) => (
                   <div
                     key={item.id}
-                    className="break-inside-avoid mb-3 group cursor-pointer relative rounded-lg overflow-hidden ring-0 hover:ring-2 hover:ring-primary/50 transition-all duration-200"
+                    className="group relative mb-3 cursor-pointer overflow-hidden rounded-xl break-inside-avoid ring-0 transition-all duration-200 hover:ring-2 hover:ring-primary/50"
                     onClick={() => handleOpenLightbox(item)}
                   >
                     {item.tipo === 'video' ? (
@@ -742,24 +740,27 @@ const Galeria: React.FC = () => {
           ))}
         </div>
       ) : (
-        <Card className="text-center py-12 border-dashed border-2">
-          <CardContent>
-            <Image className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-            <p className="text-xl text-muted-foreground font-display">
-              {filtroCerimonia !== 'todas' ? 'Nenhuma mídia para esta cerimônia.' : 'Nenhuma mídia na galeria ainda.'}
-            </p>
-            {canEdit && filtroCerimonia === 'todas' && (
-              <Button className="mt-4" onClick={() => setIsUploadOpen(true)}>
-                <Upload className="w-4 h-4 mr-2" /> Adicionar primeira mídia
-              </Button>
-            )}
-            {filtroCerimonia !== 'todas' && (
-              <Button variant="outline" className="mt-4" onClick={() => setFiltroCerimonia('todas')}>
-                Ver todas as mídias
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center rounded-2xl border border-border/70 bg-card px-6 py-10 text-center">
+          <img src="/ilustracoes/galeria.png" alt="" width={96} height={96} loading="lazy" className="h-24 w-24" />
+          <p className="mt-4 text-base font-semibold text-foreground">
+            {filtroCerimonia !== 'todas' ? 'Nenhuma foto desta cerimônia' : 'A galeria ainda está vazia'}
+          </p>
+          <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+            {filtroCerimonia !== 'todas'
+              ? 'Escolha outra cerimônia ou veja tudo o que já foi guardado.'
+              : 'As fotos e vídeos das cerimônias vão aparecer aqui.'}
+          </p>
+          {canEdit && filtroCerimonia === 'todas' && (
+            <Button className="mt-5 h-11 rounded-xl px-5" onClick={() => setIsUploadOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" /> Adicionar a primeira
+            </Button>
+          )}
+          {filtroCerimonia !== 'todas' && (
+            <Button variant="outline" className="mt-5 h-11 rounded-xl px-5" onClick={() => setFiltroCerimonia('todas')}>
+              Ver todas as mídias
+            </Button>
+          )}
+        </div>
       )}
 
       <UploadDialog isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} />
