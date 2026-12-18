@@ -16,8 +16,7 @@ import {
   Quote,
 } from 'lucide-react';
 import { ROUTES } from '@/constants';
-
-const WELCOME_SHOWN_KEY = 'welcome_modal_shown';
+import { useBoasVindas } from '@/hooks/queries/useBoasVindas';
 
 const WelcomeModal: React.FC = () => {
   const { user } = useAuth();
@@ -25,22 +24,18 @@ const WelcomeModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState(0);
 
+  const { carregado, jaViu, marcarVista } = useBoasVindas(user?.id);
+  const viuTour = jaViu('tour');
+
+  // Abre só para quem nunca viu, em nenhum aparelho.
   useEffect(() => {
-    if (!user) return;
-    const shownUsers = JSON.parse(localStorage.getItem(WELCOME_SHOWN_KEY) || '[]');
-    if (!shownUsers.includes(user.id)) {
-      const timer = setTimeout(() => setIsOpen(true), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [user]);
+    if (!user?.id || !carregado || viuTour) return;
+    const timer = setTimeout(() => setIsOpen(true), 1000);
+    return () => clearTimeout(timer);
+  }, [user?.id, carregado, viuTour]);
 
   const handleClose = () => {
-    if (!user) return;
-    const shownUsers = JSON.parse(localStorage.getItem(WELCOME_SHOWN_KEY) || '[]');
-    if (!shownUsers.includes(user.id)) {
-      shownUsers.push(user.id);
-      localStorage.setItem(WELCOME_SHOWN_KEY, JSON.stringify(shownUsers));
-    }
+    marcarVista('tour');
     setIsOpen(false);
   };
 
