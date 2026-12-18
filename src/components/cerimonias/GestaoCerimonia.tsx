@@ -10,7 +10,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import { FilterChips } from '@/components/ui/filter-chips';
 import ListaEsperaAdmin from '@/components/admin/ListaEsperaAdmin';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useMarcarPagamento, type GestaoCerimonia as Gestao, type InscritoGestao } from '@/hooks/queries/useGestaoCerimonias';
+import { Switch } from '@/components/ui/switch';
+import { useAlternarInscricoes, useMarcarPagamento, type GestaoCerimonia as Gestao, type InscritoGestao } from '@/hooks/queries/useGestaoCerimonias';
 import { parseDateString } from '@/lib/date-utils';
 import { nomeDaCerimonia, quandoE } from './cerimonia-texto';
 import { cn } from '@/lib/utils';
@@ -132,6 +133,10 @@ function Conteudo({
   onDuplicar: () => void;
 }) {
   const [filtro, setFiltro] = useState<Filtro>('todos');
+  // A gaveta recebe uma cópia da cerimônia; guardo o estado aqui para o
+  // interruptor responder na hora, sem esperar a agenda recarregar.
+  const [abertas, setAbertas] = useState(cerimonia.inscricoes_abertas !== false);
+  const alternar = useAlternarInscricoes();
   const inscritos = useMemo(() => gestao?.inscritos ?? [], [gestao]);
   const lista = useMemo(() => {
     if (filtro === 'sem-pagar') return inscritos.filter((i) => !i.pago);
@@ -165,6 +170,30 @@ function Conteudo({
         <Numero valor={gestao?.pagos ?? 0} rotulo="pagos" />
         <Numero valor={gestao?.semPagar ?? 0} rotulo="sem pagar" alerta={(gestao?.semPagar ?? 0) > 0} />
         <Numero valor={gestao?.naEspera ?? 0} rotulo="na espera" />
+      </div>
+
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-3">
+        <div className="min-w-0">
+          <p id="gestao-inscricoes-abertas" className="text-sm font-semibold text-foreground">
+            {abertas ? 'Inscrições abertas' : 'Inscrições fechadas'}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {abertas
+              ? 'Qualquer pessoa com a ficha em dia pode se inscrever.'
+              : 'Quem já está inscrito continua. Ninguém novo entra.'}
+          </p>
+        </div>
+        <Switch
+          aria-labelledby="gestao-inscricoes-abertas"
+          checked={abertas}
+          disabled={alternar.isPending}
+          onCheckedChange={(v) =>
+            alternar.mutate(
+              { cerimoniaId: cerimonia.id, abertas: v },
+              { onSuccess: () => setAbertas(v) }
+            )
+          }
+        />
       </div>
 
       <div className="grid grid-cols-3 gap-2">

@@ -241,6 +241,12 @@ const Cerimonias: React.FC = () => {
       console.error(error);
       if (error.message.includes('bloqueado')) {
         toast.error('Acesso bloqueado', { description: error.message });
+      } else if (error.message.includes('inscrições desta cerimônia estão fechadas')) {
+        // Fechou enquanto a pessoa estava com a tela aberta.
+        setIsPaymentModalOpen(false);
+        setSelectedCeremony(null);
+        queryClient.invalidateQueries({ queryKey: ['cerimonias'] });
+        toast.error('Inscrições fechadas', { description: 'A equipe fechou as inscrições desta cerimônia.' });
       } else {
         toast.error(TOAST_MESSAGES.inscricao.erro.title, { description: TOAST_MESSAGES.inscricao.erro.description });
       }

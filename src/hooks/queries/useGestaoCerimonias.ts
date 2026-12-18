@@ -169,3 +169,29 @@ export function useMarcarPagamento() {
     onError: () => toast.error('Não foi possível atualizar o pagamento'),
   });
 }
+
+/** Abre ou fecha as inscrições de uma cerimônia. O banco recusa inscrições
+ *  novas numa cerimônia fechada (gatilho), então isto não é só visual. */
+export function useAlternarInscricoes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ cerimoniaId, abertas }: { cerimoniaId: string; abertas: boolean }) => {
+      const { error } = await supabase
+        .from('cerimonias')
+        .update({ inscricoes_abertas: abertas })
+        .eq('id', cerimoniaId);
+      if (error) throw error;
+      return abertas;
+    },
+    onSuccess: (abertas) => {
+      toast.success(abertas ? 'Inscrições abertas' : 'Inscrições fechadas', {
+        description: abertas
+          ? 'As pessoas já podem se inscrever de novo.'
+          : 'Quem já está inscrito continua. Ninguém novo entra.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['cerimonias'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-cerimonias'] });
+    },
+    onError: () => toast.error('Não foi possível mudar as inscrições'),
+  });
+}

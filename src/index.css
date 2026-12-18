@@ -37,8 +37,10 @@
     --muted: 38 25% 86%;
     --muted-foreground: 160 10% 40%;
 
-    /* Accent: Sacred Amber/Gold — fogo e iluminação */
-    --accent: 38 95% 46%;
+    /* Accent: superfície de hover, foco e seleção (botões ghost/outline,
+       itens de menu). Era o ouro forte, que pintava cada toque de amarelo
+       e grudava no celular. O ouro da casa continua em --sacred-gold. */
+    --accent: 38 30% 89%;
     --accent-foreground: 160 30% 10%;
 
     /* 48% de luz: a 60% o branco por cima dava 3,8:1, abaixo dos 4,5. */

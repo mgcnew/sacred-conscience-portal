@@ -111,6 +111,8 @@ export interface Cerimonia {
   valor: number | null;
   observacoes: string | null;
   itens_levar: string | null;
+  /** Quando false, novas inscrições são recusadas. Ausente = aberta. */
+  inscricoes_abertas?: boolean;
   banner_url: string | null;
   // Relacionamentos opcionais (quando carregados com join)
   tipos_consagracao?: TipoConsagracao | null;

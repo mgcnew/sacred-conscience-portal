@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, MapPin, Users, CheckCircle2, XCircle, Pencil, Trash2, CopyPlus, AlertCircle, FileText, Info, Bell, BellOff, Loader2 } from 'lucide-react';
+import { Calendar, MapPin, Users, CheckCircle2, XCircle, Pencil, Trash2, CopyPlus, Lock, AlertCircle, FileText, Info, Bell, BellOff, Loader2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -181,6 +181,11 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
                   {cerimonia.medicina_principal.trim()}
                 </Badge>
               )}
+              {cerimonia.inscricoes_abertas === false && (
+                <Badge className="flex w-fit items-center gap-1 rounded-full border-none bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Inscrições fechadas
+                </Badge>
+              )}
               {isUserInscrito(cerimonia.id) && (
                 <Badge className="flex w-fit items-center gap-1 rounded-full border-none bg-success-subtle px-2.5 py-0.5 text-xs text-success">
                   <CheckCircle2 className="h-3 w-3" /> Inscrito
@@ -260,6 +265,10 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
                   </AlertDialogContent>
                 </AlertDialog>
               </div>
+            ) : cerimonia.inscricoes_abertas === false ? (
+              <p className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-muted text-sm font-medium text-muted-foreground">
+                <Lock className="h-4 w-4" aria-hidden="true" /> Inscrições fechadas
+              </p>
             ) : isCerimoniaEsgotada(cerimonia.id) ? (
               <div className="w-full space-y-2">
                 {getPosicaoListaEspera(cerimonia.id) ? (

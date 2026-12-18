@@ -41,8 +41,8 @@ export const essentialNavItems: NavItem[] = [
   { icon: Home, label: 'Início', path: ROUTES.HOME },
   { icon: FileText, label: 'Minha Ficha', path: ROUTES.ANAMNESE },
   { icon: Calendar, label: 'Cerimônias', path: ROUTES.CERIMONIAS },
-  { icon: Sparkles, label: 'Insights', path: ROUTES.INSIGHTS },
-  { icon: Eye, label: 'Guardião das Visões', path: ROUTES.GUARDIAO_VISOES, highlight: true },
+  { icon: Sparkles, label: 'Minha Jornada', path: ROUTES.INSIGHTS },
+  { icon: Eye, label: 'Guardião das Visões', path: ROUTES.GUARDIAO_VISOES },
 ];
 
 // 📚 Aprender - conteúdo educativo

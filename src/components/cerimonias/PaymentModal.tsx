@@ -338,8 +338,11 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
         else throw new Error('URL de checkout não retornada');
       } catch (error) {
         console.error('Erro ao criar checkout:', error);
-        toast.error('Erro ao processar pagamento', {
-          description: 'Tente novamente ou escolha outra forma de pagamento.',
+        const fechada = error instanceof Error && error.message.includes('inscrições desta cerimônia estão fechadas');
+        toast.error(fechada ? 'Inscrições fechadas' : 'Erro ao processar pagamento', {
+          description: fechada
+            ? 'A equipe fechou as inscrições desta cerimônia.'
+            : 'Tente novamente ou escolha outra forma de pagamento.',
         });
         setIsProcessingOnline(false);
       }

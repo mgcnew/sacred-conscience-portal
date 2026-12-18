@@ -13,27 +13,6 @@ import { getNavGroups, NavItem } from '@/constants/navigation';
 import { useCheckPermissao } from '@/components/auth/PermissionGate';
 import { ROUTES } from '@/constants';
 
-// Mapa de cores por rota — espelhado do BottomNav
-const NAV_COLORS: Record<string, { icon: string; bg: string; hover: string; text: string }> = {
-  [ROUTES.HOME]:           { icon: 'text-primary', bg: 'bg-primary/10', hover: 'hover:bg-primary/15', text: 'text-primary' },
-  [ROUTES.CERIMONIAS]:     { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/10', hover: 'hover:bg-sacred-gold/15', text: 'text-sacred-gold-ink' },
-  [ROUTES.GALERIA]:        { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/10', hover: 'hover:bg-sacred-gold/15', text: 'text-sacred-gold-ink' },
-  [ROUTES.ANAMNESE]:       { icon: 'text-primary', bg: 'bg-primary/10', hover: 'hover:bg-primary/15', text: 'text-primary' },
-  [ROUTES.INSIGHTS]:       { icon: 'text-primary', bg: 'bg-primary/10', hover: 'hover:bg-primary/15', text: 'text-primary' },
-  [ROUTES.MEDICINAS]:      { icon: 'text-river', bg: 'bg-river/10', hover: 'hover:bg-river/15', text: 'text-river' },
-  [ROUTES.ESTUDOS]:        { icon: 'text-river', bg: 'bg-river/10', hover: 'hover:bg-river/15', text: 'text-river' },
-  [ROUTES.CURSOS]:         { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/10', hover: 'hover:bg-sacred-gold/15', text: 'text-sacred-gold-ink' },
-  [ROUTES.BIBLIOTECA]:     { icon: 'text-river', bg: 'bg-river/10', hover: 'hover:bg-river/15', text: 'text-river' },
-  [ROUTES.PARTILHAS]:      { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/10', hover: 'hover:bg-sacred-gold/15', text: 'text-sacred-gold-ink' },
-  [ROUTES.LOJA]:           { icon: 'text-earth', bg: 'bg-earth/10', hover: 'hover:bg-earth/15', text: 'text-earth' },
-  [ROUTES.CONFIGURACOES]:  { icon: 'text-earth', bg: 'bg-earth/10', hover: 'hover:bg-earth/15', text: 'text-earth' },
-  [ROUTES.ADMIN]:          { icon: 'text-earth', bg: 'bg-earth/10', hover: 'hover:bg-earth/15', text: 'text-earth' },
-  [ROUTES.FINANCEIRO]:     { icon: 'text-earth', bg: 'bg-earth/10', hover: 'hover:bg-earth/15', text: 'text-earth' },
-};
-
-const DEFAULT_COLOR = { icon: 'text-primary', bg: 'bg-primary/10', hover: 'hover:bg-primary/15', text: 'text-primary' };
-const getNavColor = (path: string) => NAV_COLORS[path] ?? DEFAULT_COLOR;
-
 interface SidebarProps {
   isAdmin: boolean;
   collapsed: boolean;
@@ -41,37 +20,36 @@ interface SidebarProps {
   onSignOut: () => void;
 }
 
+// Um estilo só para o item ativo. Antes cada rota pintava o seu (verde, ouro,
+// azul, marrom) e o Guardião vinha em vermelho, a cor de erro: a barra parecia
+// um painel de avisos. Agora a cor diz só "você está aqui".
 const NavButton: React.FC<{
   item: NavItem;
   isActive: boolean;
   collapsed: boolean;
   onClick: () => void;
 }> = ({ item, isActive, collapsed, onClick }) => {
-  const isHighlight = item.highlight;
-  const c = getNavColor(item.path);
-
   const button = (
-    <Button
-      variant="ghost"
+    <button
+      type="button"
+      aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'w-full justify-start gap-3 h-10 transition-all',
-        collapsed ? 'px-2 justify-center' : 'px-3',
+        'flex h-10 w-full items-center gap-3 rounded-xl text-sm transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        collapsed ? 'justify-center px-0' : 'px-3',
         isActive
-          ? cn(c.bg, c.text, 'font-medium', c.hover)
-          : isHighlight
-            ? 'text-destructive hover:bg-destructive/10'
-            : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+          ? 'bg-primary/10 font-semibold text-primary'
+          : 'font-medium text-foreground/80 hover:bg-muted hover:text-foreground'
       )}
       onClick={onClick}
     >
       <item.icon
-        className={cn(
-          'w-5 h-5 shrink-0 transition-colors',
-          isActive ? c.icon : isHighlight ? 'text-destructive' : 'text-muted-foreground'
-        )}
+        aria-hidden="true"
+        strokeWidth={isActive ? 2.25 : 1.75}
+        className={cn('h-5 w-5 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')}
       />
-      {!collapsed && <span className="truncate">{item.label}</span>}
-    </Button>
+      {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
+    </button>
   );
 
   if (collapsed) {
@@ -138,15 +116,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Navigation */}
           <div className="flex-1 overflow-y-auto px-2 py-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            <nav className="flex flex-col gap-1">
+            <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
               {navGroups.map((group, groupIndex) => (
                 <React.Fragment key={group.label}>
                   {/* Separator between groups (except first) */}
-                  {groupIndex > 0 && <div className="my-3 h-px bg-border" />}
+                  {groupIndex > 0 && <div className={cn('h-px bg-border/70', collapsed ? 'mx-2 my-3' : 'mx-3 mb-2 mt-4')} />}
 
                   {/* Group label (only when expanded) */}
                   {!collapsed && (
-                    <span className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <span className="px-3 pb-1 text-xs font-medium text-muted-foreground">
                       {group.label}
                     </span>
                   )}
