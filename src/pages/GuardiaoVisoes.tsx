@@ -209,9 +209,9 @@ const GuardiaoVisoes: React.FC = () => {
   if (!temAcesso) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-12 flex flex-col items-center text-center gap-6">
-        <div className="relative w-20 h-20 rounded-3xl bg-primary/12 flex items-center justify-center">
-          <Eye className="w-9 h-9 text-sacred-gold-ink/60" />
-          <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-background border-2 border-border flex items-center justify-center">
+        <div className="relative h-24 w-24">
+          <img src="/ilustracoes/guardiao.png" alt="" width={96} height={96} className="h-24 w-24" />
+          <div className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-background border-2 border-border flex items-center justify-center">
             <Lock className="w-3.5 h-3.5 text-muted-foreground" />
           </div>
         </div>
@@ -227,7 +227,7 @@ const GuardiaoVisoes: React.FC = () => {
 
         <div className="bg-sacred-gold/8 border border-sacred-gold/20 rounded-2xl px-6 py-5 max-w-sm space-y-3 text-left">
           <p className="text-sm text-foreground/80 leading-relaxed">
-            🌿 O Guardião das Visões é um lugar sagrado de integração — ele acolhe visões, sonhos e símbolos que emergem da experiência com as medicinas.
+            O Guardião das Visões é um lugar sagrado de integração — ele acolhe visões, sonhos e símbolos que emergem da experiência com as medicinas.
           </p>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Ao participar de uma cerimônia e ter sua presença confirmada, este espaço se abrirá para você.
@@ -253,8 +253,8 @@ const GuardiaoVisoes: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between py-4 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="relative w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center shadow-inner">
-            <Eye className="w-5 h-5 text-sacred-gold-ink" />
+          <div className="relative h-10 w-10 shrink-0">
+            <img src="/ilustracoes/guardiao.png" alt="" width={40} height={40} className="h-10 w-10" />
             <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-background" />
           </div>
           <div>

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Leaf } from 'lucide-react';
 import { PageHeader, PageContainer } from '@/components/shared';
 import { MEDICINAS } from '@/constants/medicinas';
 import MedicinaModal from '@/components/medicinas/MedicinaModal';
@@ -13,11 +12,9 @@ const Medicinas = () => {
     <PageContainer maxWidth="2xl">
       <FadeIn>
         <PageHeader
-          icon={Leaf}
+          illustration="medicinas"
           title="Estudo das Medicinas"
           description="Conheça as ferramentas sagradas que utilizamos em nosso templo para cura, expansão e reconexão."
-          centered
-          className="mb-8"
         />
       </FadeIn>
 

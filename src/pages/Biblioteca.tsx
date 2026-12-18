@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -11,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SearchInput } from '@/components/ui/search-input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PageHeader, PageContainer } from '@/components/shared';
+import { PageHeader, PageContainer, EstadoVazio } from '@/components/shared';
 import { Progress } from '@/components/ui/progress';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -21,7 +20,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import {
-  BookOpen, Library, ShoppingBag, Star, BookMarked, Upload, FileText,
+  BookOpen, ShoppingBag, Star, BookMarked, Upload, FileText,
   Trash2, Loader2, ImagePlus, Link, X, Play,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -343,7 +342,7 @@ const Biblioteca: React.FC = () => {
 
   return (
     <PageContainer maxWidth="xl">
-      <PageHeader icon={Library} title="Biblioteca" description="Sua estante digital de conhecimento sagrado." />
+      <PageHeader illustration="estudos" title="Biblioteca" description="Sua estante digital de conhecimento sagrado." />
 
       <input ref={fileInputRef} type="file" accept=".epub,.pdf,.doc,.docx" onChange={handleFileSelect} className="hidden" />
 
@@ -387,17 +386,16 @@ const Biblioteca: React.FC = () => {
           {loadingMeus ? (
             <BookSkeletonGrid />
           ) : !meusEbooks || meusEbooks.length === 0 ? (
-            <Card className="text-center py-16 border-dashed border-2 bg-card/50">
-              <CardContent>
-                <BookOpen className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
-                <h3 className="text-xl font-display text-foreground mb-2">Nenhum ebook comprado</h3>
-                <p className="text-muted-foreground mb-4">Explore nossa loja e adquira seu primeiro ebook!</p>
-                <Button onClick={() => setActiveTab('loja')}>
-                  <ShoppingBag className="w-4 h-4 mr-2" />
-                  Ver Ebooks Disponíveis
-                </Button>
-              </CardContent>
-            </Card>
+            <EstadoVazio
+              ilustracao="estudos"
+              titulo="Nenhum ebook comprado"
+              descricao="Explore nossa loja e adquira seu primeiro ebook!"
+            >
+              <Button className="h-11 rounded-xl px-5" onClick={() => setActiveTab('loja')}>
+                <ShoppingBag className="w-4 h-4 mr-2" />
+                Ver ebooks disponíveis
+              </Button>
+            </EstadoVazio>
           ) : (
             <>
               <SearchInput
@@ -462,19 +460,16 @@ const Biblioteca: React.FC = () => {
           {loadingPessoais ? (
             <BookSkeletonGrid />
           ) : !ebooksPessoais || ebooksPessoais.length === 0 ? (
-            <Card className="text-center py-16 border-dashed border-2 bg-card/50">
-              <CardContent>
-                <Upload className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
-                <h3 className="text-xl font-display text-foreground mb-2">Nenhum ebook enviado</h3>
-                <p className="text-muted-foreground mb-4">
-                  Envie seus livros em EPUB para ler aqui dentro, com marcadores e anotações. PDF e Word também são aceitos.
-                </p>
-                <Button onClick={() => fileInputRef.current?.click()}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  Enviar Primeiro Ebook
-                </Button>
-              </CardContent>
-            </Card>
+            <EstadoVazio
+              ilustracao="estudos"
+              titulo="Nenhum ebook enviado"
+              descricao="Envie seus livros em EPUB para ler aqui dentro, com marcadores e anotações. PDF e Word também são aceitos."
+            >
+              <Button className="h-11 rounded-xl px-5" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="w-4 h-4 mr-2" />
+                Enviar primeiro ebook
+              </Button>
+            </EstadoVazio>
           ) : (
             <>
               {/* Search + Upload button */}
@@ -594,13 +589,7 @@ const Biblioteca: React.FC = () => {
           {loadingLoja ? (
             <BookSkeletonGrid />
           ) : !ebooksLoja || ebooksLoja.length === 0 ? (
-            <Card className="text-center py-16 border-dashed border-2 bg-card/50">
-              <CardContent>
-                <ShoppingBag className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
-                <h3 className="text-xl font-display text-foreground mb-2">Nenhum ebook disponível</h3>
-                <p className="text-muted-foreground">Em breve teremos novos títulos!</p>
-              </CardContent>
-            </Card>
+            <EstadoVazio ilustracao="loja" titulo="Nenhum ebook disponível" descricao="Em breve teremos novos títulos!" />
           ) : (
             <>
               <SearchInput

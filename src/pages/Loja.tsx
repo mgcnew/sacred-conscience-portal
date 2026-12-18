@@ -9,9 +9,9 @@ import { SearchInput } from '@/components/ui/search-input';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { PageHeader, PageContainer } from '@/components/shared';
+import { PageHeader, PageContainer, EstadoVazio } from '@/components/shared';
 import {
-  ShoppingBag, Plus, Package, Pencil, Trash2, Star, Info,
+  Plus, Package, Pencil, Trash2, Star, Info,
   ShoppingCart, ArrowUpDown,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +26,7 @@ import CheckoutModal from '@/components/loja/CheckoutModal';
 import LojaInfoModal from '@/components/loja/LojaInfoModal';
 import RapeInstructionsModal from '@/components/loja/RapeInstructionsModal';
 import { AdminFab } from '@/components/ui/admin-fab';
-import { EmptyState, NoResultsState } from '@/components/ui/empty-state';
+import { NoResultsState } from '@/components/ui/empty-state';
 import type { Produto, CategoriaProduto } from '@/types';
 
 type SortOption = 'destaque' | 'menor_preco' | 'maior_preco' | 'mais_recente';
@@ -203,7 +203,7 @@ const Loja: React.FC = () => {
   return (
     <PageContainer maxWidth="xl">
       <PageHeader
-        icon={ShoppingBag}
+        illustration="loja"
         title="Loja"
         description="Produtos artesanais e itens sagrados para sua jornada."
       />
@@ -271,17 +271,17 @@ const Loja: React.FC = () => {
           {Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)}
         </div>
       ) : filteredProducts.length === 0 ? (
-        <div className="py-20 text-center bg-card/30 rounded-[2rem] border-2 border-dashed">
-          {isFiltering ? (
+        isFiltering ? (
+          <div className="rounded-2xl border border-border/70 bg-card py-12 text-center">
             <NoResultsState query={searchTerm} />
-          ) : (
-            <EmptyState
-              icon={Package}
-              title="A loja está descansando..."
-              description="Em breve teremos novos itens sagrados disponíveis para você."
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          <EstadoVazio
+            ilustracao="loja"
+            titulo="A loja está descansando"
+            descricao="Em breve teremos novos itens sagrados disponíveis para você."
+          />
+        )
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
           {filteredProducts.map((produto) => (

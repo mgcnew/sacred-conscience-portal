@@ -14,7 +14,7 @@ import {
   User,
   Info
 } from 'lucide-react';
-import { PageHeader, PageContainer } from '@/components/shared';
+import { PageHeader, PageContainer, EstadoVazio } from '@/components/shared';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -164,23 +164,17 @@ const Cursos: React.FC = () => {
   return (
     <PageContainer maxWidth="xl">
       <PageHeader
-        icon={GraduationCap}
+        illustration="cursos"
         title="Cursos e Eventos"
         description="Formações, workshops e encontros especiais."
       />
 
       {!cursos || cursos.length === 0 ? (
-        <Card className="text-center py-12 border-dashed border-2 bg-card/50">
-          <CardContent>
-            <GraduationCap className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-            <p className="text-xl text-muted-foreground font-display">
-              Nenhum curso ou evento agendado no momento.
-            </p>
-            <p className="text-sm text-muted-foreground mt-2">
-              Fique atento, em breve teremos novidades!
-            </p>
-          </CardContent>
-        </Card>
+        <EstadoVazio
+          ilustracao="cursos"
+          titulo="Nenhum curso ou evento agendado no momento"
+          descricao="Fique atento, em breve teremos novidades!"
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {cursos.map((curso) => (

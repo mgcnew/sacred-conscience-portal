@@ -1,10 +1,10 @@
 import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Sparkles, Plus, Loader2, Upload } from 'lucide-react';
+import { Sparkles, Plus, Loader2, Upload } from 'lucide-react';
 import { SearchInput } from '@/components/ui/search-input';
 import { toast } from 'sonner';
 import { VirtuosoGrid } from 'react-virtuoso';
-import { PageContainer } from '@/components/shared';
+import { PageHeader, PageContainer, EstadoVazio } from '@/components/shared';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -273,46 +273,24 @@ const Estudos: React.FC = () => {
 
   const isPending = createMaterial.isPending || updateMaterial.isPending;
 
-  const totalMateriais = materiais?.filter(m => m.publicado || podeGerenciar).length ?? 0;
 
   return (
     <PageContainer maxWidth="xl">
 
-      {/* Hero header */}
       <FadeIn>
-        <div className="relative overflow-hidden rounded-2xl mb-6 bg-primary/8 border border-primary/15 px-5 py-6">
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/20 flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <h1 className="font-display text-xl font-bold text-foreground leading-tight">Estudos</h1>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Conhecimento para aprofundar sua jornada e integrar cada vivência
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              {!isLoading && totalMateriais > 0 && (
-                <div className="text-right hidden sm:block">
-                  <p className="text-2xl font-black text-primary leading-none">{totalMateriais}</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">materiais</p>
-                </div>
-              )}
-              {podeGerenciar && (
-                <Button
-                  onClick={handleOpenCreate}
-                  size="sm"
-                  className="hidden lg:inline-flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  Novo Material
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          illustration="estudos"
+          title="Estudos"
+          description="Conhecimento para aprofundar sua jornada e integrar cada vivência."
+          className="mb-6"
+        >
+          {podeGerenciar && (
+            <Button onClick={handleOpenCreate} className="hidden h-11 rounded-xl px-5 lg:inline-flex">
+              <Plus className="mr-2 h-4 w-4" />
+              Novo material
+            </Button>
+          )}
+        </PageHeader>
       </FadeIn>
 
       {/* FAB mobile para criar material */}
@@ -442,21 +420,15 @@ const Estudos: React.FC = () => {
 
           {/* Estado vazio */}
           {materiaisFiltrados.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <BookOpen className="w-16 h-16 text-muted-foreground/30 mb-4" />
-              <h3 className="text-lg font-medium text-muted-foreground">
-                Nenhum material encontrado
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                {searchTerm
-                  ? 'Tente buscar por outros termos'
-                  : 'Novos conteúdos serão adicionados em breve'}
-              </p>
+            <EstadoVazio
+              ilustracao="estudos"
+              titulo="Nenhum material encontrado"
+              descricao={searchTerm ? 'Tente buscar por outros termos' : 'Novos conteúdos serão adicionados em breve'}
+            >
               {(searchTerm || selectedCategoria !== 'todas') && (
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="mt-4"
+                  className="h-11 rounded-xl px-5"
                   onClick={() => {
                     setSearchTerm('');
                     setSelectedCategoria('todas');
@@ -465,7 +437,7 @@ const Estudos: React.FC = () => {
                   Limpar filtros
                 </Button>
               )}
-            </div>
+            </EstadoVazio>
           )}
         </>
       )}
