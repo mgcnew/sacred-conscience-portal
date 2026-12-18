@@ -333,7 +333,7 @@ const Cerimonias: React.FC = () => {
     return (
       <PageContainer maxWidth="xl">
         <PageHeader
-          icon={Calendar}
+          illustration="cerimonias"
           title="Cerimônias"
           description="Agenda sagrada de cura e expansão."
         />
@@ -348,7 +348,7 @@ const Cerimonias: React.FC = () => {
   return (
     <PageContainer maxWidth="xl">
       <PageHeader
-        icon={Calendar}
+        illustration="cerimonias"
         title="Cerimônias"
         description="Agenda sagrada de cura e expansão."
       >

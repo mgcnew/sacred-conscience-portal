@@ -292,12 +292,11 @@ const AdminHistorico: React.FC<{ userId?: string }> = () => {
 
       {/* Ceremony list */}
       {cerimoniasFiltradasAdmin.length === 0 ? (
-        <Card className="text-center py-12 border-dashed border-2 bg-card/50">
-          <CardContent className="space-y-3 pt-6">
-            <Leaf className="w-10 h-10 text-muted-foreground mx-auto opacity-40" />
-            <p className="text-muted-foreground">Nenhuma cerimônia encontrada.</p>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center rounded-2xl border border-border/70 bg-card px-6 py-10 text-center">
+          <img src="/ilustracoes/cerimonias.png" alt="" width={80} height={80} loading="lazy" className="h-20 w-20" />
+          <p className="mt-3 text-[15px] font-semibold text-foreground">Nenhuma cerimônia encontrada</p>
+          <p className="mt-1 text-sm text-muted-foreground">Tente outro filtro.</p>
+        </div>
       ) : (
         <div className="space-y-3">
           {cerimoniasFiltradasAdmin.map(cerimonia => (
@@ -598,28 +597,22 @@ const UserHistorico: React.FC<{
 
       {/* Past ceremonies */}
       <section>
-        <h2 className="text-lg font-display font-semibold mb-3">Cerimônias Realizadas</h2>
+        <h2 className="mb-3 text-lg font-semibold">Cerimônias realizadas</h2>
 
         {passadas.length === 0 ? (
-          <Card className="text-center py-12 border-dashed border-2 bg-card/50">
-            <CardContent className="space-y-4 pt-6">
-              <Leaf className="w-10 h-10 text-muted-foreground mx-auto opacity-40" />
-              <div>
-                <p className="text-base text-muted-foreground font-display">
-                  Você ainda não participou de nenhuma cerimônia.
-                </p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Explore as próximas e comece sua jornada!
-                </p>
-              </div>
-              <Link to={ROUTES.CERIMONIAS}>
-                <Button className="mt-1">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Ver próximas cerimônias
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          <div className="flex flex-col items-center rounded-2xl border border-border/70 bg-card px-6 py-10 text-center">
+            <img src="/ilustracoes/medicinas.png" alt="" width={96} height={96} loading="lazy" className="h-24 w-24" />
+            <p className="mt-4 text-base font-semibold text-foreground">Sua caminhada começa aqui</p>
+            <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+              As cerimônias de que você participar vão aparecer nesta lista.
+            </p>
+            <Link to={ROUTES.CERIMONIAS} className="mt-5">
+              <Button className="h-11 rounded-xl px-5">
+                <Calendar className="mr-2 h-4 w-4" />
+                Ver próximas cerimônias
+              </Button>
+            </Link>
+          </div>
         ) : (
           <div className="space-y-3">
             {passadas.map(inscricao => {

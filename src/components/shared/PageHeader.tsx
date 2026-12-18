@@ -8,6 +8,11 @@ interface PageHeaderProps {
   title: string;
   description?: string;
   icon?: LucideIcon;
+  /**
+   * Nome de uma ilustração da casa (public/ilustracoes/<nome>.png). Quando
+   * vem, ela ocupa o lugar do ícone: já traz o próprio disco colorido.
+   */
+  illustration?: string;
   iconClassName?: string;
   iconContainerClassName?: string;
   centered?: boolean;
@@ -28,12 +33,14 @@ const SIZES = {
     gap: 'mb-8',
     box: 'w-12 h-12 rounded-xl',
     icon: 'w-6 h-6',
+    art: 'w-16 h-16',
   },
   compact: {
     title: 'text-xl md:text-2xl',
     gap: 'mb-5',
     box: 'w-10 h-10 rounded-2xl',
     icon: 'w-5 h-5',
+    art: 'w-12 h-12',
   },
 } as const;
 
@@ -45,6 +52,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   description,
   icon: Icon,
+  illustration,
   iconClassName,
   iconContainerClassName,
   centered = false,
@@ -91,7 +99,15 @@ const PageHeader: React.FC<PageHeaderProps> = ({
       )}
     >
       <div className="flex items-center gap-4">
-        {Icon && (
+        {illustration ? (
+          <img
+            src={`/ilustracoes/${illustration}.png`}
+            alt=""
+            width={64}
+            height={64}
+            className={cn(s.art, 'shrink-0')}
+          />
+        ) : Icon && (
           <div
             className={cn(
               s.box,
