@@ -448,16 +448,14 @@ const UserHistorico: React.FC<{
   const { data: depoimentosAprovados } = useMeusDepoimentosAprovados(userId);
   const confirmarPresenca = useConfirmarPresenca();
 
-  const handleConfirmarPresenca = (inscricaoId: string, cerimoniaId: string) => {
+  // A confirmação de presença acontece antes da cerimônia: não é hora de
+  // perguntar como foi. O convite para partilhar vem depois, pelo
+  // ConvitePartilhaModal e pelo push das 22h, que respeitam a recusa.
+  const handleConfirmarPresenca = (inscricaoId: string, _cerimoniaId: string) => {
     confirmarPresenca.mutate(inscricaoId, {
       onSuccess: () => {
         toast.success('Presença confirmada!', {
-          description: 'Gostaria de compartilhar como foi sua experiência?',
-          action: {
-            label: 'Partilhar',
-            onClick: () => navigate(`${ROUTES.PARTILHAS}?cerimonia=${cerimoniaId}`),
-          },
-          duration: 8000,
+          description: 'Te esperamos na cerimônia.',
         });
       },
     });

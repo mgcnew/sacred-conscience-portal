@@ -1,169 +1,265 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Heart, Loader2, CalendarDays, Check } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
-import { Heart, Clock, BellOff } from 'lucide-react';
 import { ROUTES } from '@/constants';
+import {
+  buscarRespostas,
+  responderConvite,
+  respostaBloqueiaConvite,
+  type RespostasMap,
+} from '@/lib/partilhaRespostas';
 
 interface CerimoniaPendente {
-  inscricaoId: string;
   cerimoniaId: string;
   cerimoniaNome: string;
   cerimoniaData: string;
 }
 
-const skipKey = (userId: string, cerimoniaId: string) =>
-  `convite-partilha-skip-${userId}-${cerimoniaId}`;
+// Fechar sem escolher (X, tocar fora, Esc) só fecha: não decide nada pela
+// pessoa. Para não reabrir a cada volta à página inicial, vale até o fim
+// desta sessão do navegador.
+const fechadoNaSessaoKey = (userId: string) => `convite-partilha-fechado-${userId}`;
 
-const snoozedTodayKey = (userId: string) =>
-  `convite-partilha-snoozed-${userId}`;
+// "Lembrar amanhã" também silencia o convite de outras cerimônias pendentes
+// pelo resto do dia, como antes.
+const adiadoHojeKey = (userId: string) => `convite-partilha-snoozed-${userId}`;
+
+const dataPorExtenso = (dateStr: string) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const texto = new Date(y, m - 1, d).toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};
+
+const amanhaCedo = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(6, 0, 0, 0);
+  return d;
+};
+
+type Acao = 'adiar' | 'recusar' | null;
+
+interface InscricaoPassada {
+  cerimonia_id: string;
+  cancelada: boolean | null;
+  cerimonias: { id: string; nome: string | null; data: string };
+}
 
 const ConvitePartilhaModal: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
-  const [cerimoniaPendente, setCerimoniaPendente] = useState<CerimoniaPendente | null>(null);
+  const [pendente, setPendente] = useState<CerimoniaPendente | null>(null);
+  const [salvando, setSalvando] = useState<Acao>(null);
+  const [recusado, setRecusado] = useState(false);
 
   useEffect(() => {
-    const verificarCerimoniasPendentes = async () => {
-      if (!user?.id) return;
+    const userId = user?.id;
+    if (!userId) return;
 
-      // Se adiou hoje, não incomodar de novo
-      const snoozed = localStorage.getItem(snoozedTodayKey(user.id));
-      if (snoozed && new Date(snoozed).toDateString() === new Date().toDateString()) return;
+    const verificar = async () => {
+      if (sessionStorage.getItem(fechadoNaSessaoKey(userId))) return;
+      const adiado = localStorage.getItem(adiadoHojeKey(userId));
+      if (adiado && new Date(adiado).toDateString() === new Date().toDateString()) return;
 
       try {
+        const hoje = new Date().toISOString().split('T')[0];
         const { data: inscricoes, error } = await supabase
           .from('inscricoes')
-          .select(`
-            id,
-            cerimonia_id,
-            cerimonias!inner (
-              id,
-              nome,
-              data
-            )
-          `)
-          .eq('user_id', user.id)
+          .select('id, cerimonia_id, cancelada, cerimonias!inner ( id, nome, data )')
+          .eq('user_id', userId)
           .eq('pago', true)
-          .lt('cerimonias.data', new Date().toISOString().split('T')[0])
+          .lt('cerimonias.data', hoje)
           .order('cerimonias(data)', { ascending: false })
           .limit(5);
-
         if (error) throw error;
-        if (!inscricoes || inscricoes.length === 0) return;
 
-        for (const inscricao of inscricoes) {
-          const cerimonia = inscricao.cerimonias as any;
+        const passadas = ((inscricoes ?? []) as unknown as InscricaoPassada[]).filter((i) => !i.cancelada);
+        if (passadas.length === 0) return;
 
-          // Pular cerimônias que o usuário optou por nunca partilhar
-          if (localStorage.getItem(skipKey(user.id, cerimonia.id))) continue;
-
-          const { data: partilha } = await supabase
+        const cerimoniaIds = passadas.map((i) => i.cerimonia_id);
+        const [respostas, { data: partilhas }] = await Promise.all([
+          buscarRespostas(userId, cerimoniaIds),
+          supabase
             .from('depoimentos')
-            .select('id')
-            .eq('user_id', user.id)
-            .eq('cerimonia_id', cerimonia.id)
-            .maybeSingle();
+            .select('cerimonia_id')
+            .eq('user_id', userId)
+            .in('cerimonia_id', cerimoniaIds),
+        ]);
+        const jaPartilhou = new Set((partilhas ?? []).map((p: { cerimonia_id: string }) => p.cerimonia_id));
 
-          if (!partilha) {
-            setCerimoniaPendente({
-              inscricaoId: inscricao.id,
-              cerimoniaId: cerimonia.id,
-              cerimoniaNome: cerimonia.nome || 'Cerimônia',
-              cerimoniaData: cerimonia.data,
-            });
-            setOpen(true);
-            break;
-          }
-        }
+        const proxima = passadas.find(
+          (i) =>
+            !jaPartilhou.has(i.cerimonia_id) &&
+            !respostaBloqueiaConvite((respostas as RespostasMap)[i.cerimonia_id]),
+        );
+        if (!proxima) return;
+
+        setPendente({
+          cerimoniaId: proxima.cerimonias.id,
+          cerimoniaNome: proxima.cerimonias.nome || 'Cerimônia',
+          cerimoniaData: proxima.cerimonias.data,
+        });
+        setRecusado(false);
+        setOpen(true);
       } catch (err) {
         console.error('Erro ao verificar cerimônias pendentes:', err);
       }
     };
 
-    const timer = setTimeout(verificarCerimoniasPendentes, 3000);
+    const timer = setTimeout(verificar, 3000);
     return () => clearTimeout(timer);
   }, [user?.id]);
 
+  const fechar = () => {
+    setOpen(false);
+    if (user?.id) sessionStorage.setItem(fechadoNaSessaoKey(user.id), '1');
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (next || salvando) return;
+    fechar();
+  };
+
   const handlePartilhar = () => {
     setOpen(false);
-    navigate(`${ROUTES.PARTILHAS}?cerimonia=${cerimoniaPendente?.cerimoniaId}`);
+    navigate(`${ROUTES.PARTILHAS}?cerimonia=${pendente?.cerimoniaId}`);
   };
 
-  // Adiar — some hoje, volta amanhã
-  const handleSnooze = () => {
-    setOpen(false);
-    if (user?.id) {
-      localStorage.setItem(snoozedTodayKey(user.id), new Date().toISOString());
+  const handleAdiar = async () => {
+    if (!user?.id || !pendente) return;
+    setSalvando('adiar');
+    const ok = await responderConvite(user.id, pendente.cerimoniaId, {
+      resposta: 'adiada',
+      adiadaAte: amanhaCedo(),
+    });
+    setSalvando(null);
+    if (!ok) {
+      toast.error('Não conseguimos guardar sua escolha', {
+        description: 'Verifique sua conexão e tente de novo.',
+      });
+      return;
     }
-  };
-
-  // Nunca mais para esta cerimônia específica
-  const handleNeverForThis = () => {
+    localStorage.setItem(adiadoHojeKey(user.id), new Date().toISOString());
     setOpen(false);
-    if (user?.id && cerimoniaPendente) {
-      localStorage.setItem(skipKey(user.id, cerimoniaPendente.cerimoniaId), '1');
+    toast('Combinado, lembramos amanhã.');
+  };
+
+  const handleRecusar = async () => {
+    if (!user?.id || !pendente) return;
+    setSalvando('recusar');
+    const ok = await responderConvite(user.id, pendente.cerimoniaId, { resposta: 'recusada' });
+    setSalvando(null);
+    if (!ok) {
+      toast.error('Não conseguimos guardar sua escolha', {
+        description: 'Verifique sua conexão e tente de novo.',
+      });
+      return;
     }
+    setRecusado(true);
   };
 
-  const formatDate = (dateStr: string) => {
-    const [y, m, d] = dateStr.split('-');
-    return `${d}/${m}/${y}`;
-  };
+  if (!pendente) return null;
 
-  if (!cerimoniaPendente) return null;
+  const Title = isMobile ? DrawerTitle : DialogTitle;
+  const Description = isMobile ? DrawerDescription : DialogDescription;
+
+  const corpo = recusado ? (
+    <div className="px-6 pb-6 pt-2 text-center sm:px-2 sm:pb-1 sm:pt-1" aria-live="polite">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <Check className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+      </div>
+      <Title className="font-body mt-4 text-lg font-semibold text-foreground">
+        Tudo bem.
+      </Title>
+      <Description className="mt-1.5 text-sm leading-relaxed text-muted-foreground text-balance">
+        Não vamos mais perguntar sobre {pendente.cerimoniaNome}, em nenhum aparelho.
+      </Description>
+      <Button onClick={() => setOpen(false)} variant="outline" className="mt-6 h-12 w-full rounded-xl text-[15px]">
+        Fechar
+      </Button>
+    </div>
+  ) : (
+    <div className="px-6 pb-6 pt-2 sm:px-2 sm:pb-1 sm:pt-1">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <Heart className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+      </div>
+      <Title className="font-body mt-4 text-xl font-semibold tracking-[-0.01em] text-foreground">
+        Como foi sua experiência?
+      </Title>
+      <Description className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+        Se quiser, conte como foi. Sua partilha pode acolher quem ainda vai chegar.
+      </Description>
+
+      <div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+        <CalendarDays className="h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-medium text-foreground">{pendente.cerimoniaNome}</p>
+          <p className="text-sm text-muted-foreground">{dataPorExtenso(pendente.cerimoniaData)}</p>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-col gap-2.5">
+        <Button onClick={handlePartilhar} disabled={!!salvando} className="h-12 w-full rounded-xl text-[15px]">
+          Quero partilhar
+        </Button>
+        <Button
+          variant="outline"
+          onClick={handleAdiar}
+          disabled={!!salvando}
+          aria-busy={salvando === 'adiar'}
+          className="h-12 w-full rounded-xl text-[15px]"
+        >
+          {salvando === 'adiar' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          Lembrar amanhã
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={handleRecusar}
+          disabled={!!salvando}
+          aria-busy={salvando === 'recusar'}
+          className="h-11 w-full rounded-xl text-sm font-normal text-muted-foreground hover:text-foreground"
+        >
+          {salvando === 'recusar' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          Não quero partilhar sobre esta cerimônia
+        </Button>
+      </div>
+    </div>
+  );
+
+  if (isMobile) {
+    return (
+      <Drawer open={open} onOpenChange={handleOpenChange}>
+        <DrawerContent className="rounded-t-3xl pb-[env(safe-area-inset-bottom)]">{corpo}</DrawerContent>
+      </Drawer>
+    );
+  }
 
   return (
-    <Dialog open={open} onOpenChange={handleSnooze}>
-      <DialogContent className="sm:max-w-sm [&>button]:hidden">
-        <DialogHeader>
-          <div className="mx-auto w-14 h-14 rounded-full bg-primary/18 flex items-center justify-center mb-1">
-            <Heart className="w-7 h-7 text-primary" />
-          </div>
-          <DialogTitle className="text-center font-display text-lg">
-            Como foi sua experiência?
-          </DialogTitle>
-          <DialogDescription className="text-center text-sm leading-relaxed">
-            <span className="font-medium text-foreground">{cerimoniaPendente.cerimoniaNome}</span>
-            <br />
-            <span className="text-xs text-muted-foreground">{formatDate(cerimoniaPendente.cerimoniaData)}</span>
-          </DialogDescription>
-        </DialogHeader>
-
-        <p className="text-xs text-muted-foreground text-center leading-relaxed -mt-1">
-          Sua partilha pode inspirar outras pessoas em suas jornadas.
-        </p>
-
-        <div className="flex flex-col gap-2 mt-1">
-          <Button onClick={handlePartilhar} className="w-full gap-2">
-            <Heart className="w-4 h-4" />
-            Quero partilhar
-          </Button>
-
-          <Button variant="outline" onClick={handleSnooze} className="w-full gap-2">
-            <Clock className="w-4 h-4" />
-            Agora não (lembrar amanhã)
-          </Button>
-
-          <button
-            type="button"
-            onClick={handleNeverForThis}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center gap-1.5 py-1"
-          >
-            <BellOff className="w-3.5 h-3.5" />
-            Não quero partilhar sobre esta cerimônia
-          </button>
-        </div>
-      </DialogContent>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="rounded-2xl p-6 sm:max-w-[400px]">{corpo}</DialogContent>
     </Dialog>
   );
 };
