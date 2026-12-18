@@ -35,7 +35,7 @@ const statusConfig: Record<StatusType, {
     defaultLabel: 'Atenção',
   },
   error: {
-    classes: 'bg-destructive-subtle text-destructive border-destructive/30',
+    classes: 'bg-destructive-subtle text-destructive-ink border-destructive/30',
     icon: XCircle,
     defaultLabel: 'Erro',
   },

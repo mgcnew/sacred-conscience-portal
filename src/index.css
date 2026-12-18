@@ -108,6 +108,7 @@
     --info-subtle: 205 55% 93%;
 
     --destructive-subtle: 2 70% 94%;
+    --destructive-ink: 0 72% 40%;
 
     /* Sidebar */
     --sidebar-background: 38 40% 89%;
@@ -195,6 +196,7 @@
     --info-subtle: 205 45% 18%;
 
     --destructive-subtle: 2 45% 19%;
+    --destructive-ink: 2 85% 74%;
 
     /* Sidebar Dark */
     --sidebar-background: 160 22% 7%;

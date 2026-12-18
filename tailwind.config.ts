@@ -49,6 +49,8 @@ export default {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
           subtle: "hsl(var(--destructive-subtle))",
+          // Texto de erro sobre o fundo suave: legível nos dois temas.
+          ink: "hsl(var(--destructive-ink))",
         },
         // Semânticos — estado (sucesso/aviso/informação), não identidade
         success: {

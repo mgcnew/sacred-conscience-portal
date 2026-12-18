@@ -42,7 +42,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   };
 
   const colors = {
-    danger: 'bg-destructive-subtle text-destructive',
+    danger: 'bg-destructive-subtle text-destructive-ink',
     warning: 'bg-warning-subtle text-warning',
     default: 'bg-muted text-muted-foreground',
   };

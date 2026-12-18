@@ -19,6 +19,9 @@ import CerimoniasHistorico from '@/components/cerimonias/CerimoniasHistorico';
 import CerimoniaSkeleton from '@/components/cerimonias/CerimoniaSkeleton';
 import CerimoniaInfoModal from '@/components/cerimonias/CerimoniaInfoModal';
 import ListaPresentes from '@/components/cerimonias/ListaPresentes';
+import GestaoCerimonia from '@/components/cerimonias/GestaoCerimonia';
+import PendenciasAdmin from '@/components/cerimonias/PendenciasAdmin';
+import { useGestaoCerimonias } from '@/hooks/queries/useGestaoCerimonias';
 import { useCerimoniasFuturas, useVagasPorCerimonia, useMinhasInscricoes, useMinhaListaEspera, useEntrarListaEspera, useSairListaEspera, useMeuPerfil } from '@/hooks/queries';
 import { useTemAlgumaPermissao } from '@/hooks/queries/usePermissoes';
 import { AdminFab } from '@/components/ui/admin-fab';
@@ -160,6 +163,20 @@ const Cerimonias: React.FC = () => {
   const { data: vagasInfo } = useVagasPorCerimonia(cerimoniaIds);
   const { data: minhasInscricoes } = useMinhasInscricoes(user?.id);
   const { data: meuPerfil } = useMeuPerfil(user?.id);
+
+  // Gestão (só admin): inscritos, pagamentos, fichas e espera das próximas cerimônias.
+  const { data: gestao, isLoading: carregandoGestao } = useGestaoCerimonias(cerimoniaIds, isAdmin);
+  const [cerimoniaGerida, setCerimoniaGerida] = useState<Cerimonia | null>(null);
+  const [gestaoAberta, setGestaoAberta] = useState(false);
+  const abrirGestao = useCallback((c: Cerimonia) => {
+    setCerimoniaGerida(c);
+    setGestaoAberta(true);
+  }, []);
+  const vagasLivres = useCallback((id: string) => {
+    const info = vagasInfo?.[id];
+    if (!info || info.total_vagas === null) return null;
+    return info.vagas_disponiveis;
+  }, [vagasInfo]);
 
   // Extrair nomes de consagrações únicos para o filtro
   const medicinaDe = (c: { medicina_principal: string | null }) =>
@@ -427,6 +444,14 @@ const Cerimonias: React.FC = () => {
         </div>
 
         <TabsContent value="proximas">
+          {isAdmin && cerimonias && (
+            <PendenciasAdmin
+              cerimonias={cerimonias}
+              gestao={gestao}
+              vagasLivres={vagasLivres}
+              onAbrir={abrirGestao}
+            />
+          )}
           {/* Só aparece quando há escolha a fazer: duas medicinas ou mais. */}
           {filtrosMedicina.length > 1 && (
             <FilterChips
@@ -452,6 +477,8 @@ const Cerimonias: React.FC = () => {
             onEditCeremony={handleEditCeremony}
             onDeleteCeremony={handleDeleteCeremony}
             onViewInfo={handleViewInfo}
+            gestao={isAdmin ? gestao : undefined}
+            onGerenciar={isAdmin ? abrirGestao : undefined}
           />
         </TabsContent>
 
@@ -495,6 +522,18 @@ const Cerimonias: React.FC = () => {
         ceremonyName={confirmedCeremonyName}
         itensLevar={confirmedItensLevar}
       />
+
+      {isAdmin && (
+        <GestaoCerimonia
+          cerimonia={cerimoniaGerida}
+          gestao={cerimoniaGerida ? gestao?.[cerimoniaGerida.id] : undefined}
+          vagasLivres={cerimoniaGerida ? vagasLivres(cerimoniaGerida.id) : null}
+          carregando={carregandoGestao}
+          open={gestaoAberta}
+          onOpenChange={setGestaoAberta}
+          onEditar={handleEditCeremony}
+        />
+      )}
 
       <CerimoniaInfoModal
         cerimonia={ceremonyToView}

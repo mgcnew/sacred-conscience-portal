@@ -513,7 +513,7 @@ const LinhaInscrito: React.FC<{
                 {condicoes.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {condicoes.map(c => (
-                      <span key={c} className="rounded-full bg-destructive-subtle px-2.5 py-0.5 text-xs font-medium text-destructive">
+                      <span key={c} className="rounded-full bg-destructive-subtle px-2.5 py-0.5 text-xs font-medium text-destructive-ink">
                         {c}
                       </span>
                     ))}

@@ -191,6 +191,7 @@ export function useAvisarDaFila() {
     onSuccess: (_d, vars) => {
       toast.success('Pessoa avisada', { description: 'A notificação foi enviada no app.' });
       queryClient.invalidateQueries({ queryKey: ['fila-espera', vars.cerimoniaId] });
+      queryClient.invalidateQueries({ queryKey: ['gestao-cerimonias'] });
     },
     onError: () => toast.error('Erro ao avisar a pessoa'),
   });
@@ -208,6 +209,7 @@ export function useRemoverDaFila() {
     onSuccess: (_d, vars) => {
       toast.success('Removido da fila');
       queryClient.invalidateQueries({ queryKey: ['fila-espera', vars.cerimoniaId] });
+      queryClient.invalidateQueries({ queryKey: ['gestao-cerimonias'] });
     },
     onError: () => toast.error('Erro ao remover da fila'),
   });

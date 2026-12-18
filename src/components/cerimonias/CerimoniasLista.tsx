@@ -18,6 +18,7 @@ import { formatDateCurtoBR } from '@/lib/date-utils';
 import { cn } from '@/lib/utils';
 import { medicinaDoTexto } from '@/constants/medicinas';
 import type { Cerimonia } from '@/types';
+import type { GestaoCerimonia } from '@/hooks/queries/useGestaoCerimonias';
 
 interface ListaEsperaInfo {
   cerimoniaId: string;
@@ -39,6 +40,29 @@ interface CerimoniasListaProps {
   onEditCeremony: (cerimonia: Cerimonia) => void;
   onDeleteCeremony: (cerimoniaId: string) => void;
   onViewInfo: (cerimonia: Cerimonia) => void;
+  /** Só para admin: números de gestão por cerimônia. */
+  gestao?: Record<string, GestaoCerimonia>;
+  onGerenciar?: (cerimonia: Cerimonia) => void;
+}
+
+/** "14 de 20 inscritos · 3 sem pagar · 2 na espera", com o que pede ação em destaque. */
+function ResumoGestao({ g, vagas }: { g: GestaoCerimonia; vagas: number | null }) {
+  const partes: { texto: string; alerta?: boolean }[] = [
+    { texto: vagas ? `${g.inscritos.length} de ${vagas} inscritos` : `${g.inscritos.length} inscritos` },
+  ];
+  if (g.semPagar) partes.push({ texto: `${g.semPagar} sem pagar`, alerta: true });
+  if (g.semFicha) partes.push({ texto: `${g.semFicha} sem ficha`, alerta: true });
+  if (g.naEspera) partes.push({ texto: `${g.naEspera} na espera` });
+  return (
+    <p className="mb-2.5 text-sm text-muted-foreground">
+      {partes.map((p, i) => (
+        <span key={p.texto}>
+          {i > 0 && ' · '}
+          <span className={cn(p.alerta && 'font-medium text-foreground')}>{p.texto}</span>
+        </span>
+      ))}
+    </p>
+  );
 }
 
 const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
@@ -56,6 +80,8 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
   onEditCeremony,
   onDeleteCeremony,
   onViewInfo,
+  gestao,
+  onGerenciar,
 }) => {
   const isUserInscrito = (cerimoniaId: string) => minhasInscricoes.includes(cerimoniaId);
   const isCerimoniaEsgotada = (cerimoniaId: string) => vagasInfo[cerimoniaId]?.esgotado ?? false;
@@ -293,14 +319,34 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
             )}
 
             {isAdmin && (
-              <div className="w-full flex gap-2 mt-2 pt-2 border-t border-border/30">
-                <Button variant="outline" size="sm" className="flex-1" onClick={() => onEditCeremony(cerimonia)}>
-                  <Pencil className="w-3.5 h-3.5 mr-1.5" /> Editar
+              <div className="mt-3 w-full border-t border-border/70 pt-3">
+                {gestao?.[cerimonia.id] && (
+                  <ResumoGestao g={gestao[cerimonia.id]} vagas={cerimonia.vagas} />
+                )}
+                <div className="flex items-center gap-1">
+                <Button variant="outline" className="h-10 flex-1 rounded-xl" onClick={() => onGerenciar?.(cerimonia)}>
+                  <Users className="mr-2 h-4 w-4" /> Gerenciar
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground"
+                  aria-label="Editar cerimônia"
+                  title="Editar cerimônia"
+                  onClick={() => onEditCeremony(cerimonia)}
+                >
+                  <Pencil className="h-4 w-4" />
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="flex-1 text-destructive border-destructive/30 hover:bg-destructive/10">
-                      <Trash2 className="w-3.5 h-3.5 mr-1.5" /> Excluir
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-10 w-10 rounded-xl text-muted-foreground hover:bg-destructive-subtle hover:text-destructive"
+                      aria-label="Excluir cerimônia"
+                      title="Excluir cerimônia"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
@@ -321,6 +367,7 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
+                </div>
               </div>
             )}
           </CardFooter>
