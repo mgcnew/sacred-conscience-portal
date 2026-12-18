@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Copy, Pencil, Phone, Loader2 } from 'lucide-react';
+import { Copy, CopyPlus, Pencil, Phone, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,6 +47,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEditar: (cerimonia: Cerimonia) => void;
+  onDuplicar: (cerimonia: Cerimonia) => void;
 }
 
 /**
@@ -62,6 +63,7 @@ export default function GestaoCerimonia({
   open,
   onOpenChange,
   onEditar,
+  onDuplicar,
 }: Props) {
   const isMobile = useIsMobile();
 
@@ -79,6 +81,10 @@ export default function GestaoCerimonia({
       onEditar={() => {
         onOpenChange(false);
         onEditar(cerimonia);
+      }}
+      onDuplicar={() => {
+        onOpenChange(false);
+        onDuplicar(cerimonia);
       }}
     />
   );
@@ -116,12 +122,14 @@ function Conteudo({
   vagasLivres,
   carregando,
   onEditar,
+  onDuplicar,
 }: {
   cerimonia: Cerimonia;
   gestao?: Gestao;
   vagasLivres: number | null;
   carregando?: boolean;
   onEditar: () => void;
+  onDuplicar: () => void;
 }) {
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const inscritos = useMemo(() => gestao?.inscritos ?? [], [gestao]);
@@ -159,14 +167,18 @@ function Conteudo({
         <Numero valor={gestao?.naEspera ?? 0} rotulo="na espera" />
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-11 rounded-xl" onClick={copiarLista} disabled={!inscritos.length}>
-          <Copy className="mr-2 h-4 w-4" />
+      <div className="grid grid-cols-3 gap-2">
+        <Button variant="outline" className="h-11 rounded-xl px-2" onClick={copiarLista} disabled={!inscritos.length}>
+          <Copy className="mr-1.5 h-4 w-4 shrink-0" />
           Copiar lista
         </Button>
-        <Button variant="outline" className="h-11 rounded-xl" onClick={onEditar}>
-          <Pencil className="mr-2 h-4 w-4" />
-          Editar cerimônia
+        <Button variant="outline" className="h-11 rounded-xl px-2" onClick={onEditar}>
+          <Pencil className="mr-1.5 h-4 w-4 shrink-0" />
+          Editar
+        </Button>
+        <Button variant="outline" className="h-11 rounded-xl px-2" onClick={onDuplicar}>
+          <CopyPlus className="mr-1.5 h-4 w-4 shrink-0" />
+          Duplicar
         </Button>
       </div>
 

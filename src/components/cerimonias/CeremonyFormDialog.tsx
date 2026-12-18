@@ -17,7 +17,8 @@ import { useIsMobile } from '@/hooks/useIsMobile';
 import { cn } from '@/lib/utils';
 import type { Cerimonia, MedicinaDB, TipoConsagracao } from '@/types';
 
-type DialogMode = 'create' | 'edit';
+/** duplicate: cria uma cerimônia nova a partir de outra, com tudo preenchido menos a data. */
+type DialogMode = 'create' | 'edit' | 'duplicate';
 
 interface CeremonyFormDialogProps {
   isOpen: boolean;
@@ -191,9 +192,10 @@ const CeremonyFormDialog: React.FC<CeremonyFormDialogProps> = ({ isOpen, onClose
   });
 
   useEffect(() => {
-    if (!ceremony || !isOpen || !isEditMode) return;
+    if (!ceremony || !isOpen || mode === 'create') return;
     setValue('nome', ceremony.nome || '');
-    setValue('data', ceremony.data);
+    // Ao duplicar, a data fica em branco: é a única coisa que sempre muda.
+    setValue('data', mode === 'duplicate' ? '' : ceremony.data);
     setValue('horario', ceremony.horario);
     setValue('local', ceremony.local);
     setValue('descricao', ceremony.descricao || '');
@@ -211,8 +213,24 @@ const CeremonyFormDialog: React.FC<CeremonyFormDialogProps> = ({ isOpen, onClose
     }
     if (ceremony.cerimonias_medicinas?.length) {
       setSelectedMedicinas(ceremony.cerimonias_medicinas.map(cm => cm.medicinas));
+      return;
     }
-  }, [ceremony, isOpen, isEditMode, setValue]);
+    // A agenda busca as cerimônias sem as medicinas ligadas. Sem esta busca,
+    // salvar apagaria as medicinas (saveMedicinas regrava só as selecionadas).
+    let ativo = true;
+    supabase
+      .from('cerimonias_medicinas')
+      .select('medicinas(id, nome, descricao, ativo, created_at)')
+      .eq('cerimonia_id', ceremony.id)
+      .then(({ data }) => {
+        if (!ativo || !data) return;
+        const lista = data
+          .flatMap(r => (Array.isArray(r.medicinas) ? r.medicinas : [r.medicinas]))
+          .filter(Boolean) as MedicinaDB[];
+        setSelectedMedicinas(lista);
+      });
+    return () => { ativo = false; };
+  }, [ceremony, isOpen, mode, setValue]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -335,9 +353,19 @@ const CeremonyFormDialog: React.FC<CeremonyFormDialogProps> = ({ isOpen, onClose
 
   const isPending = isEditMode ? updateMutation.isPending : createMutation.isPending || isUploading;
   const config = {
-    create: { title: 'Nova Cerimônia', submitText: 'Criar Cerimônia', pendingText: 'Criando...' },
-    edit: { title: 'Editar Cerimônia', submitText: 'Salvar Alterações', pendingText: 'Salvando...' }
+    create: { title: 'Nova Cerimônia', submitText: 'Criar Cerimônia', pendingText: 'Criando...', aviso: null },
+    edit: { title: 'Editar Cerimônia', submitText: 'Salvar Alterações', pendingText: 'Salvando...', aviso: null },
+    duplicate: {
+      title: 'Duplicar cerimônia',
+      submitText: 'Criar cópia',
+      pendingText: 'Criando...',
+      aviso: `Tudo veio de “${ceremony?.nome || ceremony?.medicina_principal || 'cerimônia'}”. Escolha a nova data e confira o resto.`,
+    },
   }[mode];
+
+  const avisoDuplicar = config.aviso ? (
+    <p className="rounded-xl bg-info-subtle px-3 py-2.5 text-sm text-foreground">{config.aviso}</p>
+  ) : null;
 
   if (!isOpen) return null;
 
@@ -527,6 +555,7 @@ const CeremonyFormDialog: React.FC<CeremonyFormDialogProps> = ({ isOpen, onClose
   // ── Desktop: form longo único ──
   const desktopForm = (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {avisoDuplicar}
       <SectionLabel>Identificação</SectionLabel>
       {fieldsEssencial}
       <SectionLabel>Logística</SectionLabel>
@@ -547,6 +576,7 @@ const CeremonyFormDialog: React.FC<CeremonyFormDialogProps> = ({ isOpen, onClose
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col h-full">
       <div className="flex-1 overflow-y-auto px-4 pt-2 pb-4">
         <WizardProgress currentStep={currentStep} />
+        {currentStep === 1 && avisoDuplicar && <div className="mb-4">{avisoDuplicar}</div>}
 
         {currentStep === 1 && fieldsEssencial}
         {currentStep === 2 && fieldsLogistica}

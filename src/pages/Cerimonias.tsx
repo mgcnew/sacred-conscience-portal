@@ -127,6 +127,7 @@ const Cerimonias: React.FC = () => {
   const [confirmedCeremonyName, setConfirmedCeremonyName] = useState('');
   const [confirmedItensLevar, setConfirmedItensLevar] = useState<string | null>(null);
   const [ceremonyToEdit, setCeremonyToEdit] = useState<Cerimonia | null>(null);
+  const [ceremonyToDuplicate, setCeremonyToDuplicate] = useState<Cerimonia | null>(null);
   const [ceremonyToView, setCeremonyToView] = useState<Cerimonia | null>(null);
   const [loadingCerimoniaId, setLoadingCerimoniaId] = useState<string | null>(null);
 
@@ -306,6 +307,10 @@ const Cerimonias: React.FC = () => {
     setIsEditModalOpen(true);
   }, []);
 
+  const handleDuplicateCeremony = useCallback((cerimonia: Cerimonia) => {
+    setCeremonyToDuplicate(cerimonia);
+  }, []);
+
   const handleViewInfo = useCallback((cerimonia: Cerimonia) => {
     setCeremonyToView(cerimonia);
     setIsInfoModalOpen(true);
@@ -479,6 +484,7 @@ const Cerimonias: React.FC = () => {
             onViewInfo={handleViewInfo}
             gestao={isAdmin ? gestao : undefined}
             onGerenciar={isAdmin ? abrirGestao : undefined}
+            onDuplicar={isAdmin ? handleDuplicateCeremony : undefined}
           />
         </TabsContent>
 
@@ -514,6 +520,7 @@ const Cerimonias: React.FC = () => {
 
       <CeremonyFormDialog isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} mode="create" />
       <CeremonyFormDialog isOpen={isEditModalOpen} onClose={() => { setIsEditModalOpen(false); setCeremonyToEdit(null); }} mode="edit" ceremony={ceremonyToEdit} />
+      <CeremonyFormDialog isOpen={!!ceremonyToDuplicate} onClose={() => setCeremonyToDuplicate(null)} mode="duplicate" ceremony={ceremonyToDuplicate} />
 
       <SuccessModal
         isOpen={isSuccessModalOpen}
@@ -532,6 +539,7 @@ const Cerimonias: React.FC = () => {
           open={gestaoAberta}
           onOpenChange={setGestaoAberta}
           onEditar={handleEditCeremony}
+          onDuplicar={handleDuplicateCeremony}
         />
       )}
 

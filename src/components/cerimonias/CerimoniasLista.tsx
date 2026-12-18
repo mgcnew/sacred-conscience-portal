@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, MapPin, Users, CheckCircle2, XCircle, Pencil, Trash2, AlertCircle, FileText, Info, Bell, BellOff, Loader2 } from 'lucide-react';
+import { Calendar, MapPin, Users, CheckCircle2, XCircle, Pencil, Trash2, CopyPlus, AlertCircle, FileText, Info, Bell, BellOff, Loader2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +43,7 @@ interface CerimoniasListaProps {
   /** Só para admin: números de gestão por cerimônia. */
   gestao?: Record<string, GestaoCerimonia>;
   onGerenciar?: (cerimonia: Cerimonia) => void;
+  onDuplicar?: (cerimonia: Cerimonia) => void;
 }
 
 /** "14 de 20 inscritos · 3 sem pagar · 2 na espera", com o que pede ação em destaque. */
@@ -82,6 +83,7 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
   onViewInfo,
   gestao,
   onGerenciar,
+  onDuplicar,
 }) => {
   const isUserInscrito = (cerimoniaId: string) => minhasInscricoes.includes(cerimoniaId);
   const isCerimoniaEsgotada = (cerimoniaId: string) => vagasInfo[cerimoniaId]?.esgotado ?? false;
@@ -337,6 +339,18 @@ const CerimoniasLista: React.FC<CerimoniasListaProps> = ({
                 >
                   <Pencil className="h-4 w-4" />
                 </Button>
+                {onDuplicar && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground"
+                    aria-label="Duplicar cerimônia"
+                    title="Duplicar cerimônia"
+                    onClick={() => onDuplicar(cerimonia)}
+                  >
+                    <CopyPlus className="h-4 w-4" />
+                  </Button>
+                )}
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button
