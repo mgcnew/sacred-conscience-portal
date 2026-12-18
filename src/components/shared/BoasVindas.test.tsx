@@ -22,6 +22,7 @@ const builder = (tabela: string) => {
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (t: string) => builder(t) } }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 
 const memoria = () => {
   let m = new Map<string, string>();
@@ -35,85 +36,83 @@ const memoria = () => {
   };
 };
 vi.stubGlobal('localStorage', memoria());
+vi.stubGlobal('sessionStorage', memoria());
 
 import WelcomeModal from './WelcomeModal';
-import AnamneseWelcomeModal from './AnamneseWelcomeModal';
+import { reservarJanela } from '@/lib/janelaDaVisita';
 
-const montar = () =>
+const TITULO = 'Que bom ter você aqui';
+
+const montar = (rota = '/') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[rota]}>
         <WelcomeModal />
-        <AnamneseWelcomeModal />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 
 const vistas = (...etapas: string[]) => ({ data: etapas.map((etapa) => ({ etapa })), error: null });
-const semFicha = { data: null, error: { code: 'PGRST116' } };
-const comFicha = { data: { id: 'a1', user_id: 'u1' }, error: null };
 
 beforeEach(() => {
   for (const k of Object.keys(tabelas)) delete tabelas[k];
   upserts.length = 0;
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-describe('Boas-vindas', () => {
-  it('quem já viu tudo no banco não vê nada, em qualquer aparelho', async () => {
-    tabelas.boas_vindas_vistas = vistas('tour', 'anamnese');
-    tabelas.anamneses = semFicha;
-    montar();
-    await esperar(1800);
-    expect(screen.queryByText('Seja bem-vindo(a) à sua jornada')).toBeNull();
-    expect(screen.queryByText('Bem-vindo(a)')).toBeNull();
-  });
-
-  it('quem já tem a ficha nunca vê o aviso da anamnese', async () => {
+describe('Tour de boas-vindas', () => {
+  it('quem já viu no banco não vê de novo, em qualquer aparelho', async () => {
     tabelas.boas_vindas_vistas = vistas('tour');
-    tabelas.anamneses = comFicha;
     montar();
     await esperar(1500);
-    expect(screen.queryByText('Seja bem-vindo(a) à sua jornada')).toBeNull();
+    expect(screen.queryByText(TITULO)).toBeNull();
   });
 
-  it('pessoa nova vê o tour primeiro e o aviso da ficha só depois', async () => {
+  it('pessoa nova vê três telas e, ao terminar, fica gravado', async () => {
     tabelas.boas_vindas_vistas = vistas();
-    tabelas.anamneses = semFicha;
     montar();
-    expect(await screen.findByText('Bem-vindo(a)', {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText('Seja bem-vindo(a) à sua jornada')).toBeNull();
-
-    fireEvent.click(screen.getByText('Pular'));
+    expect(await screen.findByText(TITULO, {}, { timeout: 3000 })).toBeTruthy();
+    fireEvent.click(screen.getByText('Continuar'));
+    expect(screen.getByText('Como funciona')).toBeTruthy();
+    fireEvent.click(screen.getByText('Continuar'));
+    expect(screen.getByText('Por onde começar')).toBeTruthy();
+    fireEvent.click(screen.getByText('Entrar no templo'));
     expect(upserts).toContainEqual({ tabela: 'boas_vindas_vistas', row: { user_id: 'u1', etapa: 'tour' } });
+    await waitFor(() => expect(screen.queryByText('Por onde começar')).toBeNull());
+  });
 
-    expect(await screen.findByText('Seja bem-vindo(a) à sua jornada', {}, { timeout: 3000 })).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByText('Fazer mais tarde'));
-    expect(upserts).toContainEqual({ tabela: 'boas_vindas_vistas', row: { user_id: 'u1', etapa: 'anamnese' } });
-    await waitFor(() => expect(screen.queryByText('Seja bem-vindo(a) à sua jornada')).toBeNull());
+  it('não abre por cima da ficha nem de outras páginas, só na inicial', async () => {
+    tabelas.boas_vindas_vistas = vistas();
+    montar('/anamnese');
+    await esperar(1500);
+    expect(screen.queryByText(TITULO)).toBeNull();
+  });
+
+  it('se outra janela já abriu nesta visita, o tour espera a próxima', async () => {
+    tabelas.boas_vindas_vistas = vistas();
+    reservarJanela('convite-partilha');
+    montar();
+    await esperar(1500);
+    expect(screen.queryByText(TITULO)).toBeNull();
+    expect(upserts).toEqual([]);
   });
 
   it('o que foi visto só neste aparelho sobe para o banco e não reabre', async () => {
     localStorage.setItem('welcome_modal_shown', JSON.stringify(['u1']));
-    localStorage.setItem('anamnese-onboarding-v1', JSON.stringify(['u1']));
     tabelas.boas_vindas_vistas = vistas();
-    tabelas.anamneses = semFicha;
     montar();
-    await esperar(1800);
-    expect(screen.queryByText('Bem-vindo(a)')).toBeNull();
-    expect(screen.queryByText('Seja bem-vindo(a) à sua jornada')).toBeNull();
-    expect(upserts.map((u) => u.row.etapa).sort()).toEqual(['anamnese', 'tour']);
+    await esperar(1500);
+    expect(screen.queryByText(TITULO)).toBeNull();
+    expect(upserts.map((u) => u.row.etapa)).toContain('tour');
   });
 
   it('se o banco falhar, não abre nada em vez de repetir', async () => {
     tabelas.boas_vindas_vistas = { data: null, error: { code: '500', message: 'fora do ar' } };
-    tabelas.anamneses = semFicha;
     montar();
-    await esperar(1800);
-    expect(screen.queryByText('Bem-vindo(a)')).toBeNull();
-    expect(screen.queryByText('Seja bem-vindo(a) à sua jornada')).toBeNull();
+    await esperar(1500);
+    expect(screen.queryByText(TITULO)).toBeNull();
   });
 });

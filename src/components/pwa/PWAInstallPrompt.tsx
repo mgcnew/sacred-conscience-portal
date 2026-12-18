@@ -1,171 +1,134 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Download, X, Share, Plus } from 'lucide-react';
+import { Plus, Share, X } from 'lucide-react';
+import { contarVisita, reservarJanela } from '@/lib/janelaDaVisita';
+
+/**
+ * O único aviso de instalar o app. Havia dois (um aqui, outro em diálogo
+ * no layout), e o do iPhone abria 2s depois de entrar, no meio da ficha.
+ * Agora: só a partir da segunda visita, nunca na ficha (o layout não monta
+ * este aviso lá), e só se nenhuma outra janela já abriu nesta visita.
+ */
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-// Detectar iOS
-const isIOS = () => {
-  const userAgent = window.navigator.userAgent.toLowerCase();
-  return /iphone|ipad|ipod/.test(userAgent);
-};
+const DISPENSADO = 'pwa-prompt-dismissed';
+const INTERVALO_MS = 14 * 24 * 60 * 60 * 1000;
+const ESPERA_MS = 4000;
 
-// Detectar se está em modo standalone (já instalado)
-const isStandalone = () => {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (window.navigator as any).standalone === true
-  );
+const isIOS = () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
+
+const jaInstalado = () =>
+  window.matchMedia('(display-mode: standalone)').matches ||
+  (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+const dispensadoRecente = () => {
+  const quando = Number(localStorage.getItem(DISPENSADO) || 0);
+  return quando > 0 && Date.now() - quando < INTERVALO_MS;
 };
 
 export const PWAInstallPrompt: React.FC = () => {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [showIOSPrompt, setShowIOSPrompt] = useState(false);
+  const [evento, setEvento] = useState<BeforeInstallPromptEvent | null>(null);
+  const [visivel, setVisivel] = useState<'android' | 'ios' | null>(null);
 
   useEffect(() => {
-    // Se já está instalado, não mostrar nada
-    if (isStandalone()) return;
+    if (jaInstalado()) return;
+    const visitas = contarVisita();
+    if (visitas < 2 || dispensadoRecente()) return;
 
-    // Verificar se foi dispensado recentemente
-    const dismissed = localStorage.getItem('pwa-prompt-dismissed');
-    const recentlyDismissed = dismissed && Date.now() - parseInt(dismissed) < 7 * 24 * 60 * 60 * 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const mostrar = (tipo: 'android' | 'ios') => {
+      timer = setTimeout(() => {
+        if (reservarJanela('instalar-app')) setVisivel(tipo);
+      }, ESPERA_MS);
+    };
 
-    if (recentlyDismissed) return;
-
-    // iOS: mostrar instruções manuais
     if (isIOS()) {
-      // Aguardar um pouco antes de mostrar
-      const timer = setTimeout(() => setShowIOSPrompt(true), 2000);
+      mostrar('ios');
       return () => clearTimeout(timer);
     }
 
-    // Android/Desktop: usar beforeinstallprompt
-    const handler = (e: Event) => {
+    const aoPoderInstalar = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setShowPrompt(true);
+      setEvento(e as BeforeInstallPromptEvent);
+      mostrar('android');
     };
-
-    window.addEventListener('beforeinstallprompt', handler);
-
+    window.addEventListener('beforeinstallprompt', aoPoderInstalar);
     return () => {
-      window.removeEventListener('beforeinstallprompt', handler);
+      window.removeEventListener('beforeinstallprompt', aoPoderInstalar);
+      clearTimeout(timer);
     };
   }, []);
 
-  const handleInstall = async () => {
-    if (!deferredPrompt) return;
-
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    
-    if (outcome === 'accepted') {
-      setShowPrompt(false);
-    }
-    setDeferredPrompt(null);
+  const dispensar = () => {
+    setVisivel(null);
+    localStorage.setItem(DISPENSADO, Date.now().toString());
   };
 
-  const handleDismiss = () => {
-    setShowPrompt(false);
-    setShowIOSPrompt(false);
-    localStorage.setItem('pwa-prompt-dismissed', Date.now().toString());
+  const instalar = async () => {
+    if (!evento) return;
+    await evento.prompt();
+    const { outcome } = await evento.userChoice;
+    setEvento(null);
+    if (outcome === 'accepted') setVisivel(null);
+    else dispensar();
   };
 
-  // Prompt para iOS com instruções
-  if (showIOSPrompt) {
-    return (
-      <div className="fixed bottom-4 left-4 right-4 z-50 md:left-auto md:right-4 md:w-96">
-        <Card className="border-primary/30 bg-card shadow-lg">
-          <CardContent className="p-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <Download className="w-5 h-5 text-primary" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-medium text-foreground text-sm">Instalar App</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Adicione à tela inicial do seu iPhone
-                </p>
-              </div>
-              <button
-                onClick={handleDismiss}
-                className="text-muted-foreground hover:text-foreground p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            
-            {/* Instruções para iOS */}
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex items-center gap-3 p-2 bg-muted/50 rounded-lg">
-                <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0">
-                  <Share className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">1. Toque em Compartilhar</p>
-                  <p className="text-xs text-muted-foreground">No menu inferior do Safari</p>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-3 p-2 bg-muted/50 rounded-lg">
-                <div className="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center flex-shrink-0">
-                  <Plus className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">2. Adicionar à Tela Inicial</p>
-                  <p className="text-xs text-muted-foreground">Role e toque na opção</p>
-                </div>
-              </div>
-            </div>
-
-            <Button size="sm" variant="outline" onClick={handleDismiss} className="w-full mt-4">
-              Entendi
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // Prompt padrão para Android/Desktop
-  if (!showPrompt) return null;
+  if (!visivel) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 md:left-auto md:right-4 md:w-96">
-      <Card className="border-primary/30 bg-card shadow-lg">
-        <CardContent className="p-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <Download className="w-5 h-5 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="font-medium text-foreground text-sm">Instalar App</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Adicione à tela inicial para acesso rápido
-              </p>
-            </div>
-            <button
-              onClick={handleDismiss}
-              className="text-muted-foreground hover:text-foreground p-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
+    <div
+      role="dialog"
+      aria-labelledby="instalar-titulo"
+      className="fixed bottom-20 left-3 right-3 z-50 animate-in slide-in-from-bottom-4 duration-300 md:bottom-4 md:left-auto md:right-4 md:w-96"
+    >
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-lg">
+        <div className="flex items-start gap-3">
+          <img src="/emblema.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 object-contain" />
+          <div className="min-w-0 flex-1">
+            <h3 id="instalar-titulo" className="font-body text-[15px] font-semibold text-foreground">
+              Tenha o templo na tela inicial
+            </h3>
+            <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
+              Abre como um app, direto do seu celular.
+            </p>
           </div>
-          <div className="flex gap-2 mt-3">
-            <Button size="sm" variant="outline" onClick={handleDismiss} className="flex-1">
-              Agora não
-            </Button>
-            <Button size="sm" onClick={handleInstall} className="flex-1">
+          <button
+            onClick={dispensar}
+            aria-label="Dispensar"
+            className="-m-1 rounded-lg p-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {visivel === 'ios' ? (
+          <ol className="mt-3 space-y-2 text-sm text-foreground/85">
+            <li className="flex items-center gap-2.5">
+              <Share className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              Toque em Compartilhar, na barra do Safari.
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Plus className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              Escolha “Adicionar à Tela de Início”.
+            </li>
+          </ol>
+        ) : null}
+
+        <div className="mt-3 flex gap-2">
+          <Button size="sm" variant="ghost" onClick={dispensar} className="h-10 flex-1 rounded-xl text-muted-foreground">
+            {visivel === 'ios' ? 'Entendi' : 'Agora não'}
+          </Button>
+          {visivel === 'android' && (
+            <Button size="sm" onClick={instalar} className="h-10 flex-1 rounded-xl">
               Instalar
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

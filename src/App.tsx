@@ -7,8 +7,6 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import MainLayout from "@/components/layout/MainLayout";
-import PWAInstallPrompt from "@/components/pwa/PWAInstallPrompt";
-import NotificationPermission from "@/components/pwa/NotificationPermission";
 import OneSignalInit from "@/components/pwa/OneSignalInit";
 import UpdateNotification from "@/components/UpdateNotification";
 import { ROUTES } from "@/constants";
@@ -73,8 +71,6 @@ const App = () => {
       <NotificationProvider>
         <TooltipProvider>
           <Toaster />
-          <PWAInstallPrompt />
-          <NotificationPermission />
           <OneSignalInit />
           <UpdateNotification />
           <BrowserRouter>

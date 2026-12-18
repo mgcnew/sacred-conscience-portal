@@ -9,7 +9,8 @@ import { ROUTES } from '@/constants';
 import NotificationBell from '@/components/layout/NotificationBell';
 import Sidebar from '@/components/layout/Sidebar';
 import BottomNav from '@/components/layout/BottomNav';
-import { WelcomeModal, InstallPWAPrompt, AnamneseWelcomeModal } from '@/components/shared';
+import { WelcomeModal } from '@/components/shared';
+import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt';
 import CompleteProfileModal from '@/components/shared/CompleteProfileModal';
 import PWAUpdatePrompt from '@/components/shared/PWAUpdatePrompt';
 import { ScrollToTop } from '@/components/ui/scroll-to-top';
@@ -95,8 +96,7 @@ const MainLayout: React.FC = () => {
     <div className="min-h-screen bg-background">
       <PWAUpdatePrompt />
       <WelcomeModal />
-      <AnamneseWelcomeModal />
-      <InstallPWAPrompt />
+      {!isAnamnesePage && <PWAInstallPrompt />}
       {/* Desktop Sidebar */}
       <div className={cn('hidden', !isLeituraPage && 'lg:block')}>
         <Sidebar

@@ -1,261 +1,188 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, CalendarCheck, CalendarHeart, CheckCircle2, Leaf, MessageCircleHeart } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
-import {
-  Sparkles,
-  ClipboardList,
-  Leaf,
-  MessageCircleHeart,
-  ArrowRight,
-  Quote,
-} from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { useBoasVindas } from '@/hooks/queries/useBoasVindas';
+import { reservarJanela } from '@/lib/janelaDaVisita';
+
+/**
+ * Tour de boas-vindas: três telas, uma vez na vida.
+ *
+ * Só abre na página inicial, ou seja, depois de perfil e ficha prontos (o
+ * layout não deixa chegar aqui antes). Antes ele abria por cima da ficha e
+ * mandava a pessoa preencher a ficha que ela já estava preenchendo.
+ */
+
+interface Tela {
+  titulo: string;
+  descricao: string;
+  corpo: React.ReactNode;
+}
 
 const WelcomeModal: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(false);
-  const [step, setStep] = useState(0);
+  const { pathname } = useLocation();
+  const isMobile = useIsMobile();
+  const [aberto, setAberto] = useState(false);
+  const [passo, setPasso] = useState(0);
 
   const { carregado, jaViu, marcarVista } = useBoasVindas(user?.id);
   const viuTour = jaViu('tour');
+  const naInicial = pathname === ROUTES.HOME;
 
-  // Abre só para quem nunca viu, em nenhum aparelho.
   useEffect(() => {
-    if (!user?.id || !carregado || viuTour) return;
-    const timer = setTimeout(() => setIsOpen(true), 1000);
+    if (!user?.id || !carregado || viuTour || !naInicial) return;
+    const timer = setTimeout(() => {
+      if (reservarJanela('tour')) setAberto(true);
+    }, 800);
     return () => clearTimeout(timer);
-  }, [user?.id, carregado, viuTour]);
+  }, [user?.id, carregado, viuTour, naInicial]);
 
-  const handleClose = () => {
+  const fechar = () => {
     marcarVista('tour');
-    setIsOpen(false);
+    setAberto(false);
   };
 
-  const handleNavigate = (route: string) => {
-    handleClose();
-    navigate(route);
+  const irPara = (rota: string) => {
+    fechar();
+    navigate(rota);
   };
 
-  const steps = [
+  const telas: Tela[] = [
     {
-      icon: Sparkles,
-      title: 'Bem-vindo(a)',
-      subtitle: 'à Consciência Divinal',
-      content: (
-        <div className="space-y-6 text-center">
-          <div className="relative py-4">
-            <Quote className="w-8 h-8 text-amber-500/30 absolute -top-1 left-0" />
-            <p className="text-base italic text-amber-700 dark:text-amber-100/90 font-light px-6 leading-relaxed">
-              "Quem sabe o Criador não trouxe você aqui pra tomar uma xícara de chá conosco"
-            </p>
-            <Quote className="w-8 h-8 text-amber-500/30 absolute -bottom-1 right-0 rotate-180" />
-          </div>
-
-          <div className="w-16 h-px bg-sacred-gold/50 mx-auto" />
-
-          <p className="text-muted-foreground text-sm">
-            É uma alegria imensa ter você conosco nesta jornada de autoconhecimento e cura.
-            Este é um espaço sagrado de acolhimento.
+      titulo: 'Que bom ter você aqui',
+      descricao: 'Sua ficha está pronta. Agora o templo é seu também.',
+      corpo: (
+        <blockquote className="rounded-2xl bg-muted/50 px-5 py-4 text-center">
+          <p className="text-[15px] italic leading-relaxed text-foreground/80">
+            “Quem sabe o Criador não trouxe você aqui pra tomar uma xícara de chá conosco.”
           </p>
-        </div>
+        </blockquote>
       ),
     },
     {
-      icon: ClipboardList,
-      title: 'Sua Ficha',
-      subtitle: 'de Anamnese',
-      content: (
-        <div className="space-y-5">
-          <p className="text-muted-foreground text-center text-sm">
-            Para que possamos te acolher da melhor forma, é <span className="text-amber-600 dark:text-amber-400 font-semibold">obrigatório</span> que você
-            preencha sua <span className="text-amber-600 dark:text-amber-400 font-medium">Ficha de Anamnese</span>.
-          </p>
-
-          <div className="bg-destructive/8 rounded-xl p-4 border border-destructive/20">
-            <p className="text-sm text-destructive/90 dark:text-red-400">
-              ⚠️ <strong>Importante:</strong> Sem a ficha preenchida, você não poderá:
-            </p>
-            <ul className="text-sm text-destructive/70 dark:text-red-400/80 mt-2 space-y-1 ml-4">
-              <li>• Se inscrever em cerimônias</li>
-              <li>• Acessar a loja</li>
-              <li>• Usar a biblioteca</li>
-            </ul>
-          </div>
-
-          <div className="bg-amber-500/8 rounded-xl p-4 border border-amber-500/20">
-            <p className="text-sm text-amber-700 dark:text-amber-300/90">
-              📋 A ficha nos ajuda a entender sua história, condições de saúde e
-              expectativas, garantindo uma experiência segura e personalizada.
-            </p>
-          </div>
-
-          <Button
-            className="w-full bg-amber-600 hover:bg-amber-700 text-white"
-            onClick={() => handleNavigate(ROUTES.ANAMNESE)}
-          >
-            <ClipboardList className="w-4 h-4 mr-2" />
-            Preencher Minha Ficha Agora
-          </Button>
-        </div>
+      titulo: 'Como funciona',
+      descricao: 'Do convite à cerimônia, em três passos.',
+      corpo: (
+        <ol className="space-y-3">
+          {[
+            { icon: CalendarHeart, texto: 'Escolha uma cerimônia em Cerimônias.' },
+            { icon: CheckCircle2, texto: 'Faça sua inscrição. A tela seguinte mostra o que levar.' },
+            { icon: CalendarCheck, texto: 'Perto da data, confirme sua presença pelo portal.' },
+          ].map(({ icon: Icon, texto }, i) => (
+            <li key={texto} className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <p className="pt-1.5 text-[15px] leading-snug text-foreground/85">
+                <span className="sr-only">Passo {i + 1}: </span>
+                {texto}
+              </p>
+            </li>
+          ))}
+        </ol>
       ),
     },
     {
-      icon: Leaf,
-      title: 'Conheça',
-      subtitle: 'as Medicinas Sagradas',
-      content: (
-        <div className="space-y-5">
-          <p className="text-muted-foreground text-center text-sm">
-            Antes de participar de uma cerimônia, recomendamos que você conheça
-            as <span className="text-emerald-600 dark:text-emerald-400 font-medium">Medicinas Sagradas</span> que trabalhamos.
-          </p>
-
-          <p className="text-muted-foreground/70 text-center text-xs">
-            Entender sobre cada medicina te ajudará a se preparar melhor e
-            aproveitar ao máximo sua experiência.
-          </p>
-
-          <Button
-            variant="outline"
-            className="w-full border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
-            onClick={() => handleNavigate(ROUTES.MEDICINAS)}
-          >
-            <Leaf className="w-4 h-4 mr-2" />
-            Conhecer as Medicinas
-          </Button>
-        </div>
-      ),
-    },
-    {
-      icon: MessageCircleHeart,
-      title: 'Partilhas',
-      subtitle: 'da Comunidade',
-      content: (
-        <div className="space-y-5">
-          <p className="text-muted-foreground text-center text-sm">
-            Se você está com dúvidas ou receios, saiba que isso é completamente normal.
-          </p>
-
-          <p className="text-muted-foreground text-center text-sm">
-            Convidamos você a ler as <span className="text-rose-600 dark:text-rose-400 font-medium">Partilhas</span> de
-            outros participantes — relatos reais de experiências transformadoras.
-          </p>
-
-          <div className="bg-rose-500/8 rounded-xl p-4 border border-rose-500/20">
-            <p className="text-sm text-rose-700 dark:text-rose-300/90 text-center">
-              💛 Você não está sozinho(a) nessa jornada.<br />
-              Estamos aqui para te apoiar em cada passo.
-            </p>
-          </div>
-
-          <Button
-            variant="outline"
-            className="w-full border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
-            onClick={() => handleNavigate(ROUTES.PARTILHAS)}
-          >
-            <MessageCircleHeart className="w-4 h-4 mr-2" />
-            Ver Partilhas
-          </Button>
+      titulo: 'Por onde começar',
+      descricao: 'Se for a sua primeira vez, estes dois caminhos ajudam a chegar mais tranquilo.',
+      corpo: (
+        <div className="space-y-2.5">
+          {[
+            { icon: Leaf, titulo: 'Conhecer as medicinas', texto: 'O que é cada uma e como se preparar.', rota: ROUTES.MEDICINAS },
+            { icon: MessageCircleHeart, titulo: 'Ler as partilhas', texto: 'Relatos de quem já viveu a cerimônia.', rota: ROUTES.PARTILHAS },
+          ].map(({ icon: Icon, titulo, texto, rota }) => (
+            <button
+              key={rota}
+              type="button"
+              onClick={() => irPara(rota)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-medium text-foreground">{titulo}</span>
+                <span className="block text-sm text-muted-foreground">{texto}</span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          ))}
         </div>
       ),
     },
   ];
 
-  const currentStep = steps[step];
-  const isLastStep = step === steps.length - 1;
-  const Icon = currentStep.icon;
+  const tela = telas[passo];
+  const ultimo = passo === telas.length - 1;
+  const Title = isMobile ? DrawerTitle : DialogTitle;
+  const Description = isMobile ? DrawerDescription : DialogDescription;
+
+  const corpo = (
+    <div className="flex flex-col px-6 pb-6 pt-6">
+      {passo === 0 && (
+        <img src="/emblema.png" alt="" width={64} height={64} className="mx-auto mb-4 h-16 w-16 object-contain" />
+      )}
+      <p className="text-center text-xs font-medium text-muted-foreground" aria-hidden="true">
+        {passo + 1} de {telas.length}
+      </p>
+      <Title className="font-body mt-1 text-center text-xl font-semibold tracking-[-0.01em] text-foreground">
+        {tela.titulo}
+      </Title>
+      <Description className="mt-1.5 text-center text-[15px] leading-relaxed text-muted-foreground">
+        {tela.descricao}
+      </Description>
+
+      <div className="mt-5">{tela.corpo}</div>
+
+      <div className="mt-6 flex justify-center gap-1.5" aria-hidden="true">
+        {telas.map((_, i) => (
+          <span
+            key={i}
+            className={`h-1.5 rounded-full transition-all duration-300 ${i === passo ? 'w-6 bg-primary' : 'w-1.5 bg-border'}`}
+          />
+        ))}
+      </div>
+
+      <div className="mt-5 flex flex-col gap-2">
+        <Button
+          onClick={ultimo ? fechar : () => setPasso((p) => p + 1)}
+          className="h-12 w-full rounded-xl text-[15px]"
+        >
+          {ultimo ? 'Entrar no templo' : 'Continuar'}
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={passo > 0 ? () => setPasso((p) => p - 1) : fechar}
+          className="h-11 w-full rounded-xl text-[15px] text-muted-foreground"
+        >
+          {passo > 0 ? 'Voltar' : 'Pular'}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const aoMudar = (v: boolean) => {
+    if (!v) fechar();
+  };
+
+  if (isMobile) {
+    return (
+      <Drawer open={aberto} onOpenChange={aoMudar}>
+        <DrawerContent className="rounded-t-3xl pb-[env(safe-area-inset-bottom)]">{corpo}</DrawerContent>
+      </Drawer>
+    );
+  }
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md w-[calc(100%-2rem)] rounded-2xl p-0 flex flex-col max-h-[90dvh] overflow-hidden">
-        {/* Header com gradiente — fixo */}
-        <div className="relative pt-7 pb-4 px-6 bg-muted/40 shrink-0">
-          <div className="absolute inset-0 opacity-20 pointer-events-none">
-          </div>
-
-          <div className="relative mx-auto mb-3 w-14 h-14 rounded-full bg-sacred-gold/15 border border-sacred-gold/30 flex items-center justify-center">
-            <Icon className="w-6 h-6 text-amber-600 dark:text-amber-400" />
-          </div>
-
-          <div className="text-center relative">
-            <h2 className="text-xl font-display text-foreground tracking-wide">
-              {currentStep.title}
-            </h2>
-            <p className="text-amber-600/80 dark:text-amber-400/80 text-xs font-light tracking-widest uppercase mt-0.5">
-              {currentStep.subtitle}
-            </p>
-          </div>
-        </div>
-
-        {/* Conteúdo — scrollável */}
-        <div className="px-6 py-4 overflow-y-auto flex-1">
-          {currentStep.content}
-        </div>
-
-        {/* Indicadores de progresso — fixo */}
-        <div className="flex justify-center gap-2 py-3 border-t border-border/50 shrink-0">
-          {steps.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setStep(i)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === step
-                  ? 'bg-amber-500 w-8'
-                  : i < step
-                    ? 'bg-amber-500/50 w-1.5'
-                    : 'bg-border w-1.5 hover:bg-muted-foreground/40'
-              }`}
-            />
-          ))}
-        </div>
-
-        {/* Footer — fixo */}
-        <DialogFooter className="flex-row gap-2 sm:justify-between px-6 pb-5 pt-2 shrink-0">
-          {step > 0 ? (
-            <Button
-              variant="ghost"
-              onClick={() => setStep(s => s - 1)}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              Voltar
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              onClick={handleClose}
-              className="text-muted-foreground/70 hover:text-muted-foreground hover:bg-transparent text-sm"
-            >
-              Pular
-            </Button>
-          )}
-
-          {isLastStep ? (
-            <Button
-              onClick={handleClose}
-              className="bg-sacred-gold hover:brightness-110 text-white border-0"
-            >
-              Começar Jornada
-              <Sparkles className="w-4 h-4 ml-2" />
-            </Button>
-          ) : (
-            <Button
-              onClick={() => setStep(s => s + 1)}
-              className="gap-1"
-            >
-              Próximo
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
+    <Dialog open={aberto} onOpenChange={aoMudar}>
+      <DialogContent className="rounded-2xl p-0 sm:max-w-[420px]">{corpo}</DialogContent>
     </Dialog>
   );
 };

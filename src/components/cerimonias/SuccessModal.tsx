@@ -4,6 +4,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, Dr
 import { Button } from "@/components/ui/button";
 import { Sparkles, Heart, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useIsMobile } from '@/hooks/useIsMobile';
+import PedidoNotificacao from './PedidoNotificacao';
 
 const DEFAULT_ITENS = [
   '🧻 2 rolos de papel higiênico',
@@ -78,6 +79,8 @@ const Step1Content: React.FC<{ ceremonyName: string }> = ({ ceremonyName }) => (
         "Uma nova jornada se inicia. Que esta cerimônia traga luz e as transformações que sua alma busca."
       </p>
     </div>
+
+    <PedidoNotificacao />
   </div>
 );
 

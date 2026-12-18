@@ -39,6 +39,8 @@ import {
   Upload,
   IdCard,
   Pencil,
+  ShieldCheck,
+  CalendarCheck,
 } from 'lucide-react';
 import {
   Dialog,
@@ -1156,23 +1158,31 @@ const Anamnese: React.FC = () => {
       {renderContraindicacaoModal()}
       <div className="min-h-screen py-4 md:py-6">
         <div className="container max-w-2xl mx-auto">
-          {/* Aviso de obrigatoriedade para novos usuários */}
+          {/* Para quem chega: por que a ficha vem antes de tudo. Substitui a
+              janela que abria por cima deste formulário explicando ele mesmo. */}
         {viewMode === 'new' && !existingAnamnese && (
-          <div className="mb-6 p-4 rounded-xl bg-warning-subtle border border-warning/30 animate-fade-in">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-6 h-6 text-warning flex-shrink-0 mt-0.5" />
-              <div className="space-y-2">
-                <h3 className="font-semibold text-warning">
-                  Preenchimento Obrigatório
-                </h3>
-                <p className="text-sm text-warning">
-                  Para ter acesso completo ao aplicativo, é necessário preencher sua ficha de anamnese. 
-                  Isso nos permite oferecer um <strong>atendimento personalizado</strong> e garantir sua 
-                  <strong> segurança</strong> durante as cerimônias.
-                </p>
-              </div>
-            </div>
-          </div>
+          <section
+            aria-labelledby="ficha-por-que"
+            className="mb-6 rounded-2xl border border-border bg-card p-5 animate-fade-in"
+          >
+            <h2 id="ficha-por-que" className="font-body text-base font-semibold text-foreground">
+              Antes de tudo, a sua ficha
+            </h2>
+            <ul className="mt-3 space-y-3">
+              {[
+                { icon: Heart, text: 'Ela conta à equipe sua saúde e suas intenções, para te acolher com segurança em cada cerimônia.' },
+                { icon: ShieldCheck, text: 'É confidencial: serve só para cuidar de você.' },
+                { icon: CalendarCheck, text: 'Com ela completa, o portal inteiro se abre, e você pode se inscrever e confirmar presença.' },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <p className="text-sm leading-relaxed text-foreground/85">{text}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {/* Header */}

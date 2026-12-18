@@ -25,6 +25,7 @@ import {
   respostaBloqueiaConvite,
   type RespostasMap,
 } from '@/lib/partilhaRespostas';
+import { reservarJanela } from '@/lib/janelaDaVisita';
 
 interface CerimoniaPendente {
   cerimoniaId: string;
@@ -116,6 +117,7 @@ const ConvitePartilhaModal: React.FC = () => {
             !respostaBloqueiaConvite((respostas as RespostasMap)[i.cerimonia_id]),
         );
         if (!proxima) return;
+        if (!reservarJanela('convite-partilha')) return;
 
         setPendente({
           cerimoniaId: proxima.cerimonias.id,

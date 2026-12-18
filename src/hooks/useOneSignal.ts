@@ -29,7 +29,10 @@ export function useOneSignal() {
     init();
   }, []);
 
-  // Vincular usuário ao OneSignal quando logar e solicitar permissão automaticamente
+  // Vincular usuário ao OneSignal quando logar. A permissão NÃO é pedida
+  // aqui: o pedido automático 2s após cada login somava um terceiro aviso
+  // de notificação ao primeiro acesso. Agora ele vem num só lugar, depois
+  // da primeira inscrição (PedidoNotificacao, na tela de inscrição feita).
   useEffect(() => {
     if (!isInitialized) return;
 
@@ -41,16 +44,7 @@ export function useOneSignal() {
           user_id: user.id,
           email: user.email || '',
         });
-        
-        // Solicitar permissão automaticamente se ainda não foi concedida
-        const enabled = await isPushEnabled();
-        if (!enabled) {
-          // Pequeno delay para não ser intrusivo logo no login
-          setTimeout(async () => {
-            const granted = await requestNotificationPermission();
-            setPermissionGranted(granted);
-          }, 2000);
-        }
+        setPermissionGranted(await isPushEnabled());
       } else {
         await removeExternalUserId();
       }
