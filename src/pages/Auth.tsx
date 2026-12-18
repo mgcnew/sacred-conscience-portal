@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Loader2, ArrowLeft, Mail } from 'lucide-react';
+import { Loader2, ArrowLeft, Mail, CalendarHeart, BookOpen, MessageCircleHeart } from 'lucide-react';
 
 const GoogleIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="h-5 w-5 shrink-0">
@@ -77,114 +77,147 @@ const Auth: React.FC = () => {
     }
   };
 
+  // Foco visível igual em todos os botões feitos à mão desta tela.
+  const focusRing =
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+
   return (
-    <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-background px-4 py-10">
+    <div className="min-h-[100dvh] flex flex-col items-center bg-background px-5 pt-14 pb-8 sm:justify-center sm:pt-10">
+      <div className="w-full max-w-sm motion-safe:animate-fade-in-up">
 
-      {/* Orbs decorativos de fundo */}
-
-      <div className="relative w-full max-w-sm animate-fade-in">
-
-        {/* Emblema + Título. É a única tela em que o emblema tem a atenção
+        {/* Emblema + nome. É a única tela em que o emblema tem a atenção
             toda; sem sombra em volta, o desenho já tem contorno próprio. */}
-        <div className="text-center mb-7">
+        <header className="text-center">
           <img
             src="/emblema.png"
-            alt="Consciência Divinal"
-            width={112}
-            height={112}
-            className="w-28 h-28 mx-auto mb-4 object-contain"
+            alt="Emblema do templo Consciência Divinal: a árvore com os quatro guardiões"
+            width={104}
+            height={104}
+            className="w-[104px] h-[104px] mx-auto object-contain"
           />
-          <h1 className="font-display text-2xl font-semibold tracking-wide text-foreground">
+          <h1 className="font-body text-[26px] font-semibold tracking-[-0.01em] text-foreground mt-5 text-balance">
             Consciência Divinal
           </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">
+          <p className="text-muted-foreground text-[15px] mt-1.5">
             Portal de Medicinas e Cerimônias Sagradas
           </p>
-        </div>
+        </header>
 
         {/* ── VIEW: LOGIN ── */}
         {view === 'login' && (
           <>
-            <div className="rounded-2xl border border-border/60 bg-card/90 dark:bg-card/80 backdrop-blur-sm shadow-xl shadow-black/5 dark:shadow-black/20 overflow-hidden">
-              <div className="h-0.5 w-full bg-primary/40" />
+            <section
+              aria-labelledby="auth-title"
+              className="mt-8 rounded-2xl border border-border bg-card p-6 shadow-[0_8px_24px_-12px_hsl(var(--foreground)/0.12)]"
+            >
+              <h2 id="auth-title" className="font-body text-center text-lg font-semibold text-foreground">
+                Bem-vindo(a)
+              </h2>
+              <p className="text-center text-sm text-muted-foreground mt-1.5 leading-relaxed text-balance">
+                Entre com sua conta Google para acessar o portal.
+              </p>
 
-              <div className="p-6 space-y-5">
-                <div className="space-y-1 text-center">
-                  <h2 className="font-display text-lg font-medium text-foreground">Bem-vindo(a)</h2>
-                  <p className="text-muted-foreground text-sm">Entre com sua conta para acessar o portal</p>
-                </div>
+              {/* O botão segue o padrão do Google: fundo claro, logo colorido,
+                  nos dois temas. */}
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={isLoading}
+                aria-busy={isLoading}
+                className={`mt-6 w-full flex items-center justify-center gap-3 h-12 px-4 rounded-xl bg-white text-[#1f1f1f] font-semibold text-[15px] border border-[#dadce0] shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-[#f8faf9] hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.12)] active:scale-[0.99] transition-[background-color,box-shadow,transform] duration-150 disabled:cursor-wait ${focusRing}`}
+              >
+                {isLoading
+                  ? <><Loader2 className="h-5 w-5 animate-spin text-[#5f6368]" /><span>Abrindo o Google…</span></>
+                  : <><GoogleIcon /><span>Continuar com Google</span></>
+                }
+              </button>
 
+              <div className="mt-4 text-center">
                 <button
                   type="button"
-                  onClick={handleGoogleLogin}
-                  disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-3 h-12 px-4 rounded-xl bg-white dark:bg-white/95 text-gray-700 font-medium text-sm border border-gray-200 dark:border-border hover:bg-gray-50 hover:shadow-md active:scale-[0.99] transition-all duration-150 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                  onClick={() => setView('reset')}
+                  className={`text-sm font-medium text-primary rounded-md px-2 py-1 hover:underline underline-offset-4 ${focusRing}`}
                 >
-                  {isLoading
-                    ? <Loader2 className="h-5 w-5 animate-spin text-gray-500" />
-                    : <><GoogleIcon /><span>Continuar com Google</span></>
-                  }
+                  Esqueci meu acesso
                 </button>
-
-                <p className="text-center text-xs text-muted-foreground">
-                  <button
-                    type="button"
-                    onClick={() => setView('reset')}
-                    className="hover:text-foreground transition-colors hover:underline underline-offset-2"
-                  >
-                    Esqueci meu acesso
-                  </button>
-                </p>
               </div>
-            </div>
+            </section>
 
-            {/* A frase é a única voz do templo nesta tela; estava a 2,6:1,
-                clara demais para ser lida. Agora usa a tinta dourada. */}
-            <p className="text-center text-sacred-gold-ink italic text-[13px] leading-relaxed mt-5 px-4">
-              "Quem sabe o Criador não trouxe você aqui pra tomar uma xícara de chá conosco"
-            </p>
+            {/* O que há do lado de dentro, para quem chega agora. */}
+            <ul className="mt-7 space-y-3.5" aria-label="O que você encontra no portal">
+              {[
+                { icon: CalendarHeart, text: 'Inscrição em cerimônias e anamnese' },
+                { icon: BookOpen, text: 'Estudos, cursos e biblioteca' },
+                { icon: MessageCircleHeart, text: 'Guardião das Visões, para consagrados' },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-3.5 text-[15px] text-foreground/85">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
 
-            <p className="text-center text-xs text-muted-foreground mt-3">
-              Ao continuar, você concorda com nossos termos de uso e política de privacidade.
+            <p className="mt-8 text-center text-sm italic leading-relaxed text-muted-foreground px-2 text-balance">
+              “Quem sabe o Criador não trouxe você aqui pra tomar uma xícara de chá conosco.”
             </p>
           </>
         )}
 
-        {/* ── VIEW: RESET SENHA ── */}
+        {/* ── VIEW: RECUPERAR ACESSO ── */}
         {view === 'reset' && (
-          <div className="rounded-2xl border border-border/60 bg-card/90 dark:bg-card/80 backdrop-blur-sm shadow-xl overflow-hidden">
-            <div className="h-0.5 w-full bg-primary/40" />
-            <div className="p-6 space-y-5">
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={() => setView('login')} className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground shrink-0">
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h2 className="font-display text-lg font-medium">Recuperar acesso</h2>
-                  <p className="text-muted-foreground text-xs mt-0.5">Enviaremos um link para seu email</p>
-                </div>
-              </div>
+          <section
+            aria-labelledby="reset-title"
+            className="mt-8 rounded-2xl border border-border bg-card p-6 shadow-[0_8px_24px_-12px_hsl(var(--foreground)/0.12)]"
+          >
+            <button
+              type="button"
+              onClick={() => setView('login')}
+              className={`-ml-2 -mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors ${focusRing}`}
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              Voltar
+            </button>
 
-              <div className="flex justify-center">
-                <div className="w-14 h-14 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center">
-                  <Mail className="w-6 h-6 text-primary" />
-                </div>
-              </div>
-
-              <form onSubmit={handleResetPassword} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="reset-email" className="text-sm">Email</Label>
-                  <Input id="reset-email" type="email" placeholder="seu@email.com" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} disabled={isLoading} autoFocus />
-                </div>
-                <Button type="submit" className="w-full h-11" disabled={isLoading}>
-                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Enviar link de recuperação'}
-                </Button>
-              </form>
+            <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Mail className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
             </div>
-          </div>
+            <h2 id="reset-title" className="font-body mt-4 text-lg font-semibold text-foreground">Recuperar acesso</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
+              Digite o email da sua conta e enviaremos um link para você voltar a entrar.
+            </p>
+
+            <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="reset-email" className="text-sm">Email</Label>
+                <Input
+                  id="reset-email"
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  placeholder="seu@email.com"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  disabled={isLoading}
+                  autoFocus
+                  className="h-11 rounded-xl"
+                />
+              </div>
+              <Button type="submit" className="w-full h-12 rounded-xl text-[15px]" disabled={isLoading} aria-busy={isLoading}>
+                {isLoading
+                  ? <><Loader2 className="h-4 w-4 animate-spin" />Enviando…</>
+                  : 'Enviar link de recuperação'}
+              </Button>
+            </form>
+          </section>
         )}
 
       </div>
+
+      <p className="mt-auto pt-10 w-full max-w-sm text-center text-xs leading-relaxed text-muted-foreground text-balance">
+        Ao continuar, você concorda com nossos termos de uso e política de privacidade.
+      </p>
     </div>
   );
 };
