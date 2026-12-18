@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, Calendar, Image, Grid2x2, LogOut, Leaf, Heart, Sun, Moon, Info, HelpCircle } from 'lucide-react';
+import { Home, Calendar, Image, Grid2x2, LogOut, Heart, Sun, Moon, Info, HelpCircle } from 'lucide-react';
 import {
   Drawer,
   DrawerContent,
@@ -12,29 +12,9 @@ import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
 import { getAllNavItems } from '@/constants/navigation';
 
-// Mapa de cores por rota — icon (ativo), bg (pílula ativa), dot (indicador)
-const NAV_COLORS: Record<string, { icon: string; bg: string; dot: string; label: string }> = {
-  [ROUTES.HOME]:           { icon: 'text-primary', bg: 'bg-primary/12', dot: 'bg-primary', label: 'text-primary' },
-  [ROUTES.CERIMONIAS]:     { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/12', dot: 'bg-sacred-gold', label: 'text-sacred-gold-ink' },
-  [ROUTES.GALERIA]:        { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/12', dot: 'bg-sacred-gold', label: 'text-sacred-gold-ink' },
-  [ROUTES.ANAMNESE]:       { icon: 'text-primary', bg: 'bg-primary/12', dot: 'bg-primary', label: 'text-primary' },
-  [ROUTES.INSIGHTS]:       { icon: 'text-primary', bg: 'bg-primary/12', dot: 'bg-primary', label: 'text-primary' },
-  [ROUTES.MEDICINAS]:      { icon: 'text-river', bg: 'bg-river/12', dot: 'bg-river', label: 'text-river' },
-  [ROUTES.ESTUDOS]:        { icon: 'text-river', bg: 'bg-river/12', dot: 'bg-river', label: 'text-river' },
-  [ROUTES.CURSOS]:         { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/12', dot: 'bg-sacred-gold', label: 'text-sacred-gold-ink' },
-  [ROUTES.BIBLIOTECA]:     { icon: 'text-river', bg: 'bg-river/12', dot: 'bg-river', label: 'text-river' },
-  [ROUTES.PARTILHAS]:      { icon: 'text-sacred-gold-ink', bg: 'bg-sacred-gold/12', dot: 'bg-sacred-gold', label: 'text-sacred-gold-ink' },
-  [ROUTES.LOJA]:           { icon: 'text-earth', bg: 'bg-earth/12', dot: 'bg-earth', label: 'text-earth' },
-  [ROUTES.CONFIGURACOES]:  { icon: 'text-earth', bg: 'bg-earth/12', dot: 'bg-earth', label: 'text-earth' },
-  [ROUTES.ADMIN]:          { icon: 'text-earth', bg: 'bg-earth/12', dot: 'bg-earth', label: 'text-earth' },
-  [ROUTES.FINANCEIRO]:     { icon: 'text-earth', bg: 'bg-earth/12', dot: 'bg-earth', label: 'text-earth' },
-};
-
-const DEFAULT_COLOR = { icon: 'text-primary', bg: 'bg-primary/12', dot: 'bg-primary', label: 'text-primary' };
-const getNavColor = (path: string) => NAV_COLORS[path] ?? DEFAULT_COLOR;
-
-// Cor fixa para o botão "Mais" quando algum item do drawer está ativo
-const MORE_ACTIVE_COLOR = { icon: 'text-primary', bg: 'bg-primary/12', dot: 'bg-primary', label: 'text-primary' };
+// Um estilo só para "você está aqui", igual à sidebar. Antes cada aba tinha
+// a sua cor (ouro, azul, marrom) e o menu "Mais" virava uma paleta de amostras.
+const ATIVO = { pilula: 'bg-primary/12', icone: 'text-primary', rotulo: 'text-primary font-semibold' };
 
 const MAIN_TABS = [
   { icon: Home, label: 'Início', path: ROUTES.HOME },
@@ -86,36 +66,29 @@ const BottomNav: React.FC<BottomNavProps> = ({ isAdmin, isSuperAdmin, onSignOut 
         <div className="flex items-center justify-around h-16 px-1">
           {MAIN_TABS.map(({ icon: Icon, label, path }) => {
             const isActive = location.pathname === path;
-            const c = getNavColor(path);
             return (
               <button
                 key={path}
                 onClick={() => navigate(path)}
+                aria-current={isActive ? 'page' : undefined}
                 className="flex flex-col items-center gap-0.5 min-w-[72px] py-2 group"
               >
-                <div className="relative flex flex-col items-center">
-                  {isActive && (
-                    <span className={cn('absolute -top-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full', c.dot)} />
+                <div
+                  className={cn(
+                    'w-14 h-8 rounded-full flex items-center justify-center transition-colors duration-200',
+                    isActive ? ATIVO.pilula : 'group-active:bg-muted'
                   )}
-                  <div
-                    className={cn(
-                      'w-11 h-9 rounded-2xl flex items-center justify-center transition-all duration-200',
-                      isActive ? c.bg : 'group-active:bg-muted/60'
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        'w-5 h-5 transition-colors duration-200',
-                        isActive ? c.icon : 'text-muted-foreground'
-                      )}
-                      strokeWidth={isActive ? 2.2 : 1.8}
-                    />
-                  </div>
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className={cn('w-5 h-5 transition-colors duration-200', isActive ? ATIVO.icone : 'text-muted-foreground')}
+                    strokeWidth={isActive ? 2.25 : 1.75}
+                  />
                 </div>
                 <span
                   className={cn(
-                    'text-[10px] font-medium transition-colors duration-200',
-                    isActive ? c.label : 'text-muted-foreground'
+                    'text-[11px] transition-colors duration-200',
+                    isActive ? ATIVO.rotulo : 'font-medium text-muted-foreground'
                   )}
                 >
                   {label}
@@ -132,29 +105,22 @@ const BottomNav: React.FC<BottomNavProps> = ({ isAdmin, isSuperAdmin, onSignOut 
             aria-label="Mais destinos do portal"
             className="flex flex-col items-center gap-0.5 min-w-[72px] py-2 group"
           >
-            <div className="relative flex flex-col items-center">
-              {isMoreActive && (
-                <span className={cn('absolute -top-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full', MORE_ACTIVE_COLOR.dot)} />
+            <div
+              className={cn(
+                'w-14 h-8 rounded-full flex items-center justify-center transition-colors duration-200',
+                isMoreActive ? ATIVO.pilula : 'group-active:bg-muted'
               )}
-              <div
-                className={cn(
-                  'w-11 h-9 rounded-2xl flex items-center justify-center transition-all duration-200',
-                  isMoreActive ? MORE_ACTIVE_COLOR.bg : 'group-active:bg-muted/60'
-                )}
-              >
-                <Grid2x2
-                  className={cn(
-                    'w-5 h-5 transition-colors duration-200',
-                    isMoreActive ? MORE_ACTIVE_COLOR.icon : 'text-muted-foreground'
-                  )}
-                  strokeWidth={isMoreActive ? 2.2 : 1.8}
-                />
-              </div>
+            >
+              <Grid2x2
+                aria-hidden="true"
+                className={cn('w-5 h-5 transition-colors duration-200', isMoreActive ? ATIVO.icone : 'text-muted-foreground')}
+                strokeWidth={isMoreActive ? 2.25 : 1.75}
+              />
             </div>
             <span
               className={cn(
-                'text-[10px] font-medium transition-colors duration-200',
-                isMoreActive ? MORE_ACTIVE_COLOR.label : 'text-muted-foreground'
+                'text-[11px] transition-colors duration-200',
+                isMoreActive ? ATIVO.rotulo : 'font-medium text-muted-foreground'
               )}
             >
               Mais
@@ -166,12 +132,8 @@ const BottomNav: React.FC<BottomNavProps> = ({ isAdmin, isSuperAdmin, onSignOut 
       {/* More Drawer */}
       <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
         <DrawerContent>
-          <div className="mx-auto w-10 h-1 rounded-full bg-muted-foreground/20 mt-2 mb-1" />
           <DrawerHeader className="pb-3 pt-2">
-            <DrawerTitle className="text-base flex items-center gap-2">
-              <Leaf className="w-4 h-4 text-primary" />
-              Menu
-            </DrawerTitle>
+            <DrawerTitle className="text-base">Menu</DrawerTitle>
           </DrawerHeader>
 
           <div className="px-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1.5rem)' }}>
@@ -179,26 +141,24 @@ const BottomNav: React.FC<BottomNavProps> = ({ isAdmin, isSuperAdmin, onSignOut 
             <div className="grid grid-cols-3 gap-3 mb-5">
               {moreItems.map((item) => {
                 const isActive = location.pathname === item.path;
-                const c = getNavColor(item.path);
                 return (
                   <button
                     key={item.path}
                     onClick={() => handleMoreItemClick(item.path)}
+                    aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'flex flex-col items-center gap-2 p-3 rounded-2xl transition-all duration-150 active:scale-95',
-                      isActive ? c.bg : 'bg-muted/50 hover:bg-muted'
+                      'flex min-h-[76px] flex-col items-center justify-center gap-2 p-3 rounded-2xl transition-colors duration-150',
+                      isActive ? ATIVO.pilula : 'bg-muted/50 active:bg-muted'
                     )}
                   >
                     <item.icon
-                      className={cn(
-                        'w-6 h-6 transition-colors',
-                        isActive ? c.icon : cn(c.icon, 'opacity-50')
-                      )}
-                      strokeWidth={isActive ? 2.2 : 1.8}
+                      aria-hidden="true"
+                      className={cn('w-6 h-6', isActive ? ATIVO.icone : 'text-foreground/70')}
+                      strokeWidth={isActive ? 2.25 : 1.75}
                     />
                     <span className={cn(
-                      'text-[11px] font-medium text-center leading-tight transition-colors',
-                      isActive ? c.label : 'text-muted-foreground'
+                      'text-xs text-center leading-tight',
+                      isActive ? ATIVO.rotulo : 'font-medium text-foreground/80'
                     )}>
                       {item.label}
                     </span>
@@ -214,7 +174,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ isAdmin, isSuperAdmin, onSignOut 
               {/* Emergency */}
               <button
                 onClick={handleEmergency}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-destructive/10 text-destructive active:bg-destructive/20 transition-colors"
+                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-destructive-subtle text-destructive-ink active:bg-destructive/20 transition-colors"
               >
                 <Heart className="w-5 h-5 fill-current" />
                 <span className="font-medium text-sm">Emergência</span>
@@ -250,7 +210,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ isAdmin, isSuperAdmin, onSignOut 
               {/* Sign out */}
               <button
                 onClick={handleSignOut}
-                className="flex items-center justify-center w-12 h-12 rounded-xl text-destructive bg-destructive/8 active:bg-destructive/15 transition-colors"
+                className="flex items-center justify-center w-12 h-12 rounded-xl bg-destructive-subtle text-destructive-ink active:bg-destructive/20 transition-colors"
                 aria-label="Sair"
               >
                 <LogOut className="w-5 h-5" />
