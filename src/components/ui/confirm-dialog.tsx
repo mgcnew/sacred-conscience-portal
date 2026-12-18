@@ -42,14 +42,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   };
 
   const colors = {
-    danger: 'bg-red-100 text-red-600 dark:bg-red-900/30',
-    warning: 'bg-amber-100 text-amber-600 dark:bg-amber-900/30',
+    danger: 'bg-destructive-subtle text-destructive',
+    warning: 'bg-warning-subtle text-warning',
     default: 'bg-muted text-muted-foreground',
   };
 
   const buttonColors = {
     danger: 'bg-destructive hover:bg-destructive/90',
-    warning: 'bg-amber-500 hover:bg-amber-600',
+    warning: 'bg-warning text-warning-foreground hover:bg-warning/90',
     default: '',
   };
 
@@ -59,28 +59,28 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-md">
         <AlertDialogHeader>
-          <div className="flex items-start gap-4">
-            <div className={cn('p-3 rounded-full', colors[variant])}>
-              <Icon className="w-5 h-5" />
+          <div className="flex items-start gap-4 text-left">
+            <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', colors[variant])}>
+              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div className="flex-1">
-              <AlertDialogTitle className="text-lg">{title}</AlertDialogTitle>
+              <AlertDialogTitle>{title}</AlertDialogTitle>
               {description && (
-                <AlertDialogDescription className="mt-2">
+                <AlertDialogDescription className="mt-1.5">
                   {description}
                 </AlertDialogDescription>
               )}
             </div>
           </div>
         </AlertDialogHeader>
-        <AlertDialogFooter className="mt-4">
+        <AlertDialogFooter className="mt-2">
           <AlertDialogCancel disabled={isLoading}>{cancelText}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             disabled={isLoading}
             className={cn(buttonColors[variant])}
           >
-            {isLoading ? 'Aguarde...' : confirmText}
+            {isLoading ? 'Aguarde…' : confirmText}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

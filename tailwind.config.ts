@@ -103,6 +103,13 @@ export default {
           DEFAULT: "hsl(var(--forest))",
           light: "hsl(var(--forest-light))",
         },
+        // Copa: o verde fundo dos cards de destaque (próxima cerimônia). Fica
+        // escuro nos dois temas, com tinta creme por cima.
+        canopy: {
+          DEFAULT: "hsl(var(--canopy))",
+          foreground: "hsl(var(--canopy-foreground))",
+          muted: "hsl(var(--canopy-muted))",
+        },
         // Categóricos do logo — usados junto com forest e sacred-gold
         earth: {
           DEFAULT: "hsl(var(--earth))",
@@ -122,7 +129,7 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        display: ["Cinzel", "serif"],
+        display: ["Outfit", "sans-serif"],
         body: ["Outfit", "sans-serif"],
       },
       keyframes: {

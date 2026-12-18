@@ -1,9 +1,6 @@
-import { Calendar, MapPin, Users, AlertCircle, Leaf } from "lucide-react";
+import { AlertCircle, Clock, MapPin, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CeremonySkeleton } from "./skeletons/CeremonySkeleton";
 import { ROUTES } from "@/constants/routes";
@@ -16,19 +13,26 @@ interface UpcomingCeremoniesSectionProps {
   hasAnamnese: boolean;
 }
 
-const medicinaBadgeClass = (medicina: string | null) => {
-  if (!medicina) return null;
-  const m = medicina.toLowerCase();
-  if (m.includes('ayahuasca') || m.includes('hoasca') || m.includes('daime'))
-    return 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400';
-  if (m.includes('rapé') || m.includes('rape'))
-    return 'bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400';
-  if (m.includes('sananga'))
-    return 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400';
-  if (m.includes('kambô') || m.includes('kambo'))
-    return 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400';
-  return 'bg-primary/12 dark:bg-primary/20 text-primary dark:text-primary';
+const horaCurta = (h?: string | null) => {
+  if (!h) return null;
+  const hm = h.slice(0, 5);
+  return hm.endsWith(":00") ? `${hm.slice(0, 2)}h` : hm.replace(":", "h");
 };
+
+const Vagas = ({ n, sobreFoto = false }: { n: number; sobreFoto?: boolean }) => (
+  <span
+    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+      n > 0
+        ? sobreFoto
+          ? "bg-background/95 text-foreground"
+          : "bg-success-subtle text-success"
+        : "bg-muted text-muted-foreground"
+    }`}
+  >
+    <Users className="h-3 w-3" aria-hidden="true" />
+    {n > 0 ? `${n} ${n === 1 ? "vaga" : "vagas"}` : "Esgotado"}
+  </span>
+);
 
 export function UpcomingCeremoniesSection({
   ceremonies,
@@ -44,22 +48,19 @@ export function UpcomingCeremoniesSection({
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-2">
-        <AlertCircle className="h-10 w-10" />
-        <p className="text-sm">Erro ao carregar cerimônias</p>
+      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/70 bg-card py-8 text-center text-muted-foreground">
+        <AlertCircle className="h-6 w-6" aria-hidden="true" />
+        <p className="text-sm">Não foi possível carregar as cerimônias. Tente de novo em instantes.</p>
       </div>
     );
   }
 
   if (!ceremonies || ceremonies.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-2 text-center">
-        <Calendar className="h-10 w-10" />
-        <p className="text-sm">
-          Não há cerimônias disponíveis no momento.
-          <br />
-          <span className="text-xs">Novas datas serão anunciadas em breve!</span>
-        </p>
+      <div className="flex flex-col items-center rounded-2xl border border-border/70 bg-card px-6 py-8 text-center">
+        <img src="/ilustracoes/cerimonias.png" alt="" width={88} height={88} loading="lazy" className="h-[88px] w-[88px]" />
+        <p className="mt-3 text-[15px] font-semibold text-foreground">Nenhuma data aberta agora</p>
+        <p className="mt-1 text-sm text-muted-foreground">Novas cerimônias serão anunciadas em breve.</p>
       </div>
     );
   }
@@ -67,13 +68,13 @@ export function UpcomingCeremoniesSection({
   return (
     <div className="space-y-3">
       {!hasAnamnese && (
-        <Alert className="border-amber-500/50 bg-amber-500/10">
-          <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-500" />
-          <AlertDescription className="text-sm">
+        <Alert className="rounded-2xl border-warning/30 bg-warning-subtle">
+          <AlertCircle className="h-4 w-4 text-warning" />
+          <AlertDescription className="text-sm text-foreground/85">
             Você precisa preencher sua{" "}
             <button
               onClick={() => navigate(ROUTES.ANAMNESE)}
-              className="font-medium underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+              className="font-semibold text-foreground underline underline-offset-2"
             >
               ficha de anamnese
             </button>{" "}
@@ -83,106 +84,81 @@ export function UpcomingCeremoniesSection({
       )}
 
       {ceremonies.map((ceremony) => {
-        const [year, month, day] = ceremony.data.split('-').map(Number);
+        const [year, month, day] = ceremony.data.split("-").map(Number);
         const dateObj = new Date(year, month - 1, day);
         const dayNum = dateObj.getDate();
-        const monthShort = dateObj.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+        const monthShort = dateObj.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+        const weekday = dateObj.toLocaleDateString("pt-BR", { weekday: "long" }).split("-")[0];
+        const hora = horaCurta(ceremony.horario);
+        const abrir = () => navigate(`${ROUTES.CERIMONIAS}#${ceremony.id}`);
+
+        const Data = (
+          <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-background/95 py-1.5 text-foreground shadow-sm">
+            <span className="text-xl font-semibold leading-none tabular-nums">{dayNum}</span>
+            <span className="mt-0.5 text-xs font-medium capitalize text-muted-foreground">{monthShort}</span>
+          </div>
+        );
 
         return (
-          <Card
+          <button
             key={ceremony.id}
-            className="overflow-hidden cursor-pointer border border-border/60 shadow-sm hover:shadow-md hover:border-primary/30 transition-all active:scale-[0.99]"
-            onClick={() => navigate(`${ROUTES.CERIMONIAS}#${ceremony.id}`)}
+            type="button"
+            onClick={abrir}
+            className="group block w-full overflow-hidden rounded-2xl border border-border/70 bg-card text-left transition-all hover:border-border hover:shadow-[0_8px_22px_-12px_hsl(160_30%_10%/0.4)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <CardContent className="p-0">
-              {/* Banner — só aparece quando a cerimônia tem imagem */}
-              {ceremony.banner_url && (
-                <div className="relative h-[100px] w-full overflow-hidden">
-                  <img
-                    src={ceremony.banner_url}
-                    alt={ceremony.nome || 'Cerimônia'}
-                    className="w-full h-full object-cover"
-                  />
-                  {/* Gradiente para proteger legibilidade do conteúdo abaixo */}
-                  <div className="absolute inset-0 bg-background/50" />
-                  {/* Data sobreposta no banner */}
-                  <div className="absolute bottom-2 left-3 flex items-baseline gap-1">
-                    <span className="text-2xl font-bold text-white drop-shadow leading-none">{dayNum}</span>
-                    <span className="text-xs font-semibold text-white/80 uppercase tracking-wide drop-shadow">{monthShort}</span>
-                  </div>
-                  {/* Vagas sobreposta no banner */}
-                  <div className="absolute bottom-2 right-3">
-                    <Badge
-                      variant={ceremony.vagas_disponiveis > 0 ? "default" : "secondary"}
-                      className="flex items-center gap-1 text-[10px] h-5 shadow"
-                    >
-                      <Users className="h-2.5 w-2.5" />
-                      {ceremony.vagas_disponiveis > 0
-                        ? `${ceremony.vagas_disponiveis} ${ceremony.vagas_disponiveis === 1 ? "vaga" : "vagas"}`
-                        : "Esgotado"}
-                    </Badge>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-stretch">
-                {/* Date badge — só aparece quando NÃO há banner */}
-                {!ceremony.banner_url && (
-                  <div className="flex flex-col items-center justify-center bg-primary/8 border-r border-border/40 px-3 py-4 min-w-[60px]">
-                    <span className="text-xl font-bold text-primary leading-none">{dayNum}</span>
-                    <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-wide mt-0.5">
-                      {monthShort}
-                    </span>
-                  </div>
-                )}
-
-                {/* Content */}
-                <div className="flex-1 p-3 min-w-0">
-                  <h3 className="font-semibold text-sm leading-tight truncate mb-1.5">
-                    {ceremony.nome || "Cerimônia"}
-                  </h3>
-                  {ceremony.medicina_principal && (() => {
-                    const cls = medicinaBadgeClass(ceremony.medicina_principal);
-                    return cls ? (
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full mb-1.5 ${cls}`}>
-                        <Leaf className="w-2.5 h-2.5" />
-                        {ceremony.medicina_principal}
-                      </span>
-                    ) : null;
-                  })()}
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{ceremony.local}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    {/* Vagas — só aparece aqui quando não há banner (quando há, está no banner) */}
-                    {!ceremony.banner_url && (
-                      <Badge
-                        variant={ceremony.vagas_disponiveis > 0 ? "default" : "secondary"}
-                        className="flex items-center gap-1 text-[10px] h-5"
-                      >
-                        <Users className="h-2.5 w-2.5" />
-                        {ceremony.vagas_disponiveis > 0
-                          ? `${ceremony.vagas_disponiveis} ${ceremony.vagas_disponiveis === 1 ? "vaga" : "vagas"}`
-                          : "Esgotado"}
-                      </Badge>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-xs text-primary px-2 ml-auto"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`${ROUTES.CERIMONIAS}#${ceremony.id}`);
-                      }}
-                    >
-                      Ver detalhes
-                    </Button>
-                  </div>
+            {/* A foto da cerimônia aparece inteira: antes um véu da cor do
+                fundo apagava a imagem pela metade. */}
+            {ceremony.banner_url ? (
+              <div className="relative aspect-[16/7] w-full overflow-hidden bg-muted">
+                <img
+                  src={ceremony.banner_url}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                />
+                <div className="absolute left-3 top-3">{Data}</div>
+                <div className="absolute bottom-3 right-3">
+                  <Vagas n={ceremony.vagas_disponiveis} sobreFoto />
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            ) : null}
+
+            <div className="flex items-start gap-3 p-4">
+              {!ceremony.banner_url && (
+                <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 py-2 text-primary">
+                  <span className="text-xl font-semibold leading-none tabular-nums">{dayNum}</span>
+                  <span className="mt-0.5 text-xs font-medium capitalize">{monthShort}</span>
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-semibold leading-snug text-foreground line-clamp-2">
+                  {ceremony.nome || "Cerimônia"}
+                </h3>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="capitalize">{weekday}</span>
+                  {hora && <span>· {hora}</span>}
+                </p>
+                {ceremony.local && (
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{ceremony.local}</span>
+                  </p>
+                )}
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  {ceremony.medicina_principal ? (
+                    <span className="truncate rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                      {ceremony.medicina_principal}
+                    </span>
+                  ) : <span />}
+                  {!ceremony.banner_url && <Vagas n={ceremony.vagas_disponiveis} />}
+                  {ceremony.banner_url && (
+                    <span className="text-sm font-medium text-primary">Ver detalhes</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </button>
         );
       })}
     </div>
