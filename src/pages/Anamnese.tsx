@@ -1,44 +1,28 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { STORAGE_KEYS, ROUTES } from '@/constants';
+import { STORAGE_KEYS } from '@/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import {
-  FileText,
   User,
-  Users,
   Heart,
-  Pill,
-  Sparkles,
-  CheckCircle2,
-  AlertTriangle,
-  Loader2,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
   Check,
   X,
   Camera,
-  Cloud,
-  Clock,
-  Download,
-  Calendar,
-  Phone,
-  Shield,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
   MessageCircle,
   RotateCcw,
   Upload,
-  IdCard,
+  PenLine,
   Pencil,
+  Printer,
   ShieldCheck,
   CalendarCheck,
 } from 'lucide-react';
@@ -50,7 +34,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
+import { PageContainer, PageHeader } from '@/components/shared';
 import { z } from 'zod';
 import { cn } from '@/lib/utils';
 import { APP_CONFIG } from '@/config/app';
@@ -85,6 +69,9 @@ const anamneseSchema = z.object({
   tipo_antidepressivo: z.string().optional(),
   alergias: z.string().optional(),
   cirurgias_recentes: z.string().optional(),
+  outras_condicoes: z.string().optional(),
+  historico_familiar_psiquiatrico: z.boolean(),
+  acompanhamento_psicologico: z.boolean(),
   // Substâncias - com opção de negar
   sem_vicios: z.boolean(),
   tabaco: z.boolean(),
@@ -99,6 +86,7 @@ const anamneseSchema = z.object({
   como_foi_experiencia: z.string().optional(),
   intencao: z.string().optional(),
   restricao_alimentar: z.string().optional(),
+  momento_atual: z.string().optional(),
   // Consentimentos
   aceite_contraindicacoes: z.boolean().refine(val => val === true, 'Você deve aceitar as contraindicações'),
   aceite_livre_vontade: z.boolean().refine(val => val === true, 'Você deve confirmar sua livre vontade'),
@@ -113,7 +101,6 @@ type AnamneseFormData = z.infer<typeof anamneseSchema>;
 // Ficha de Anamnese com Assinatura Digital
 const Anamnese: React.FC = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sigPad = useRef<SignatureCanvas>(null);
 
@@ -130,18 +117,6 @@ const Anamnese: React.FC = () => {
   const [showContraindicacaoModal, setShowContraindicacaoModal] = useState(false);
   const [isIncomplete, setIsIncomplete] = useState(false);
   const [isFullScreenSignature, setIsFullScreenSignature] = useState(false);
-  const [stepDirection, setStepDirection] = useState<'forward' | 'backward'>('forward');
-  const [openSections, setOpenSections] = useState<Set<string>>(
-    new Set(['dados', 'saude', 'substancias', 'experiencia', 'termos'])
-  );
-  const toggleSection = (id: string) => {
-    setOpenSections(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   // Estados para upload de documentos
   const [documentoFrenteUrl, setDocumentoFrenteUrl] = useState<string | null>(null);
@@ -180,6 +155,9 @@ const Anamnese: React.FC = () => {
     tipo_antidepressivo: '',
     alergias: '',
     cirurgias_recentes: '',
+    outras_condicoes: '',
+    historico_familiar_psiquiatrico: false,
+    acompanhamento_psicologico: false,
     sem_vicios: false,
     tabaco: false,
     tabaco_frequencia: '',
@@ -192,6 +170,7 @@ const Anamnese: React.FC = () => {
     como_foi_experiencia: '',
     intencao: '',
     restricao_alimentar: '',
+    momento_atual: '',
     aceite_contraindicacoes: false,
     aceite_livre_vontade: false,
     aceite_termo_responsabilidade: false,
@@ -254,6 +233,9 @@ const Anamnese: React.FC = () => {
           tipo_antidepressivo: data.tipo_antidepressivo || '',
           alergias: data.alergias || '',
           cirurgias_recentes: data.cirurgias_recentes || '',
+          outras_condicoes: data.outras_condicoes || '',
+          historico_familiar_psiquiatrico: data.historico_familiar_psiquiatrico ?? false,
+          acompanhamento_psicologico: data.acompanhamento_psicologico ?? false,
           sem_vicios: data.sem_vicios || false,
           tabaco: data.tabaco,
           tabaco_frequencia: data.tabaco_frequencia || '',
@@ -266,6 +248,7 @@ const Anamnese: React.FC = () => {
           como_foi_experiencia: data.como_foi_experiencia || '',
           intencao: data.intencao || '',
           restricao_alimentar: data.restricao_alimentar || '',
+          momento_atual: data.momento_atual || '',
           aceite_contraindicacoes: data.aceite_contraindicacoes ?? false,
           aceite_livre_vontade: data.aceite_livre_vontade ?? false,
           aceite_termo_responsabilidade: data.aceite_termo_responsabilidade ?? false,
@@ -291,6 +274,12 @@ const Anamnese: React.FC = () => {
         } catch (e) {
           console.error('Failed to clear draft:', e);
         }
+      } else if (loadFromLocalStorage(user.id)) {
+        // A ficha dizia "rascunho salvo", mas nunca lia o rascunho de volta:
+        // quem saía no meio recomeçava do zero.
+        const rascunho = loadFromLocalStorage(user.id)!;
+        setFormData(prev => ({ ...prev, ...rascunho }));
+        setLastSaved(new Date());
       } else if (profileData) {
         // Se não tem anamnese mas tem dados no profile, pré-preencher
         if (profileData.full_name || profileData.birth_date) {
@@ -311,49 +300,27 @@ const Anamnese: React.FC = () => {
   // Save form data to localStorage
   const saveToLocalStorage = (data: AnamneseFormData) => {
     try {
-      localStorage.setItem(STORAGE_KEYS.ANAMNESE_DRAFT, JSON.stringify(data));
+      // Guarda de quem é o rascunho: num aparelho dividido, a ficha de uma
+      // pessoa não pode aparecer preenchida para outra.
+      localStorage.setItem(STORAGE_KEYS.ANAMNESE_DRAFT, JSON.stringify({ userId: user?.id, data }));
       setLastSaved(new Date());
     } catch (err) {
       console.error('Failed to save to localStorage:', err);
     }
   };
 
-  // Calcular progresso do formulário
-  const calculateProgress = (): number => {
-    const requiredFields = [
-      formData.nome_completo,
-      formData.data_nascimento,
-      formData.documento_valor,
-      formData.telefone,
-      formData.contato_emergencia,
-      formData.nome_contato_emergencia,
-    ];
-    const filledRequired = requiredFields.filter(f => f && f.length > 0).length;
-    const baseProgress = (filledRequired / requiredFields.length) * 50; // 50% para campos obrigatórios
-    
-    // 20% para saúde (se marcou sem_doencas ou alguma condição)
-    const healthProgress = (formData.sem_doencas || formData.pressao_alta || formData.problemas_cardiacos) ? 15 : 0;
-    
-    // 20% para consentimentos
-    const consentProgress = (formData.aceite_contraindicacoes && formData.aceite_livre_vontade && formData.aceite_termo_responsabilidade) ? 15 : 
-      ((formData.aceite_contraindicacoes ? 5 : 0) + (formData.aceite_livre_vontade ? 5 : 0) + (formData.aceite_termo_responsabilidade ? 5 : 0));
-    
-    // 20% para assinatura
-    const signatureProgress = formData.assinatura ? 20 : 0;
-    
-    return Math.min(100, Math.round(baseProgress + healthProgress + consentProgress + signatureProgress));
-  };
-
   // Load form data from localStorage
-  const loadFromLocalStorage = (): AnamneseFormData | null => {
+  function loadFromLocalStorage(userId: string): Partial<AnamneseFormData> | null {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.ANAMNESE_DRAFT);
-      return saved ? JSON.parse(saved) : null;
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      return parsed?.userId === userId && parsed.data ? parsed.data : null;
     } catch (err) {
       console.error('Failed to load from localStorage:', err);
       return null;
     }
-  };
+  }
 
   // Clear localStorage after successful submit
   const clearLocalStorage = () => {
@@ -545,8 +512,9 @@ const Anamnese: React.FC = () => {
           !formData.problemas_hepaticos && 
           !formData.transtorno_psiquiatrico && 
           !formData.gestante_lactante) {
-        toast.error('Informação de saúde necessária', {
-          description: 'Por favor, selecione "Não possuo nenhuma das condições acima" ou marque as opções que se aplicam.',
+        setErrors({ saude: 'Marque o que se aplica a você, ou "Nenhuma destas se aplica a mim".' });
+        toast.error('Falta responder sobre sua saúde', {
+          description: 'Marque o que se aplica a você, ou "Nenhuma destas se aplica a mim".',
         });
         return;
       }
@@ -560,8 +528,8 @@ const Anamnese: React.FC = () => {
 
     if (step === 5) {
       if (!formData.aceite_contraindicacoes || !formData.aceite_livre_vontade || !formData.aceite_termo_responsabilidade || !formData.aceite_permanencia) {
-        toast.error('Termos obrigatórios', {
-          description: 'Você deve aceitar todos os termos obrigatórios antes de assinar.',
+        toast.error('Faltam termos', {
+          description: 'Para assinar, confirme os quatro compromissos. O uso de imagem é opcional.',
         });
         return;
       }
@@ -569,8 +537,8 @@ const Anamnese: React.FC = () => {
 
     if (step === 6) {
       if (!formData.assinatura || formData.assinatura.length < 100) {
-        toast.error('Assinatura obrigatória', {
-          description: 'Por favor, assine no campo indicado.',
+        toast.error('Falta a assinatura', {
+          description: 'Toque em "Assinar" para assinar com o dedo.',
         });
         return;
       }
@@ -578,15 +546,20 @@ const Anamnese: React.FC = () => {
 
     if (Object.keys(currentErrors).length > 0) {
       setErrors(currentErrors);
-      toast.error('Campos obrigatórios', {
-        description: 'Por favor, preencha todos os campos obrigatórios antes de prosseguir.',
+      toast.error('Faltam algumas respostas', {
+        description: 'Os campos que precisam de atenção estão marcados.',
       });
       return;
     }
 
     setErrors({});
-    setStepDirection('forward');
-    setStep(step + 1);
+    irPara(step + 1);
+  };
+
+  const irPara = (n: number) => {
+    setStep(n);
+    // No celular o passo novo começava no meio da tela, onde o anterior parou.
+    window.scrollTo({ top: 0 });
   };
 
   const handleSubmit = async () => {
@@ -681,27 +654,35 @@ const Anamnese: React.FC = () => {
   const renderFullScreenSignature = () => {
     if (!isFullScreenSignature) return null;
 
-    const handleOpen = () => {
+    // Girar a tela só funciona em alguns celulares; onde não funciona, segue
+    // na vertical mesmo.
+    const orientacao = screen.orientation as ScreenOrientation & {
+      lock?: (o: string) => Promise<void>;
+    };
+    const destravarTela = () => {
       try {
-        screen.orientation?.lock?.('landscape').catch(() => {});
-      } catch {}
+        orientacao?.unlock?.();
+      } catch {
+        /* sem suporte */
+      }
+    };
+
+    const handleOpen = () => {
+      orientacao?.lock?.('landscape').catch(() => undefined);
     };
 
     const handleClose = () => {
-      try {
-        screen.orientation?.unlock?.();
-      } catch {}
+      destravarTela();
       setIsFullScreenSignature(false);
     };
 
     const handleSave = () => {
       if (sigPad.current && !sigPad.current.isEmpty()) {
         updateField('assinatura', sigPad.current.toDataURL());
-        try { screen.orientation?.unlock?.(); } catch {}
+        destravarTela();
         setIsFullScreenSignature(false);
-        toast.success('Assinatura salva!', { description: 'Sua assinatura foi capturada com sucesso.' });
       } else {
-        toast.error('Assinatura vazia', { description: 'Por favor, faça sua assinatura antes de salvar.' });
+        toast.error('Ainda não tem assinatura', { description: 'Assine com o dedo no espaço branco.' });
       }
     };
 
@@ -714,30 +695,24 @@ const Anamnese: React.FC = () => {
           {/* Header */}
           <div className="flex justify-between items-center">
             <div className="flex flex-col">
-              <h3 className="font-display text-lg font-semibold flex items-center gap-2">
-                <Shield className="w-5 h-5 text-primary" />
-                Assinatura Digital
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Assine no campo abaixo com o dedo ou caneta.
+              <h2 className="font-display text-lg font-semibold">Sua assinatura</h2>
+              <p className="text-sm text-muted-foreground">
+                Assine com o dedo no espaço branco.
               </p>
             </div>
             <Button
               variant="ghost"
               size="icon"
               onClick={handleClose}
-              className="rounded-full hover:bg-destructive/10 hover:text-destructive"
+              aria-label="Fechar sem assinar"
+              className="rounded-full"
             >
               <X className="w-6 h-6" />
             </Button>
           </div>
 
           {/* Canvas */}
-          <div className="flex-1 bg-white rounded-2xl border-4 border-muted shadow-2xl overflow-hidden relative cursor-crosshair">
-            {/* Watermark */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03] select-none">
-              <FileText className="w-64 h-64 -rotate-12" />
-            </div>
+          <div className="flex-1 bg-white rounded-2xl border border-border overflow-hidden relative cursor-crosshair">
 
             {/* Linha guia */}
             <div className="absolute bottom-[30%] left-[5%] right-[5%] pointer-events-none">
@@ -756,7 +731,7 @@ const Anamnese: React.FC = () => {
 
           {/* Dica mobile portrait */}
           <div className="flex md:hidden items-center justify-center gap-2 text-xs text-muted-foreground portrait:flex landscape:hidden">
-            <RotateCcw className="w-3 h-3 animate-pulse" />
+            <RotateCcw className="w-3 h-3" aria-hidden="true" />
             <span>Vire o celular na horizontal para mais espaço</span>
           </div>
 
@@ -780,10 +755,10 @@ const Anamnese: React.FC = () => {
             </Button>
             <Button
               onClick={handleSave}
-              className="flex-1 gap-2 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20"
+              className="flex-1 gap-2"
             >
               <Check className="w-4 h-4" />
-              Salvar
+              Usar esta assinatura
             </Button>
           </div>
         </div>
@@ -793,11 +768,13 @@ const Anamnese: React.FC = () => {
 
   // WhatsApp do líder facilitador para contraindicações (da configuração centralizada)
   const whatsappLider = APP_CONFIG.contacts.whatsappLider;
+  const liderPrimeiroNome = APP_CONFIG.contacts.liderNome.split(' ')[0];
   const mensagemWhatsApp = encodeURIComponent(
     // Neutro de propósito: o mesmo texto serve para quem clica no card durante o
     // preenchimento e para quem clica no modal depois de enviar a ficha.
-    `Olá, ${APP_CONFIG.contacts.liderNome.split(' ')[0]}! Sou ${formData.nome_completo || 'um(a) participante'} e estou preenchendo minha ficha de anamnese no ${APP_CONFIG.name}. Identifiquei que possuo algumas condições de saúde que podem ser contraindicações e gostaria de conversar antes de participar de uma cerimônia.`
+    `Olá, ${liderPrimeiroNome}! Sou ${formData.nome_completo || 'um(a) participante'} e estou preenchendo minha ficha de anamnese no ${APP_CONFIG.name}. Identifiquei que possuo algumas condições de saúde que podem ser contraindicações e gostaria de conversar antes de participar de uma cerimônia.`
   );
+  const whatsappUrl = `https://wa.me/${whatsappLider}?text=${mensagemWhatsApp}`;
 
   if (isFetching) {
     return (
@@ -807,1591 +784,1329 @@ const Anamnese: React.FC = () => {
     );
   }
 
-  const steps = [
-    { number: 1, title: 'Dados', icon: User },
-    { number: 2, title: 'Saúde', icon: Heart },
-    { number: 3, title: 'Hábitos', icon: Pill },
-    { number: 4, title: 'Experiência', icon: Sparkles },
-    { number: 5, title: 'Termos', icon: FileText },
-    { number: 6, title: 'Assinatura', icon: Check },
-  ];
+  const primeiroNome = formData.nome_completo?.split(' ')[0];
 
-  // Formatar data para exibição
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return '-';
-    const [year, month, day] = dateStr.split('-');
-    return `${day}/${month}/${year}`;
-  };
-
-  // Componente para exibir item de informação
-  const InfoItem = ({ 
-    label, 
-    value, 
-    icon: Icon 
-  }: { 
-    label: string; 
-    value: string | boolean | undefined;
-    icon?: React.ElementType;
-  }) => (
-    <div className="py-2.5 border-b border-border last:border-0 flex items-start gap-3">
-      {Icon && (
-        <div className="mt-0.5">
-          <Icon className="w-4 h-4 text-muted-foreground" />
-        </div>
-      )}
-      <div className="flex-1">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="font-medium text-sm">
-          {typeof value === 'boolean' ? (
-            <span className={value ? 'text-success' : 'text-muted-foreground'}>
-              {value ? '✓ Sim' : 'Não'}
-            </span>
-          ) : (value || '-')}
-        </p>
-      </div>
-    </div>
-  );
-
-  // Renderizar modal de contraindicação
   const renderContraindicacaoModal = () => (
     <ContraindicacaoModal
       open={showContraindicacaoModal}
       onClose={() => {
         setShowContraindicacaoModal(false);
-        toast.success('Ficha salva!', {
-          description: 'Sua ficha de anamnese foi salva com sucesso.',
-        });
+        toast.success('Ficha salva', { description: 'Sua ficha de saúde foi guardada.' });
       }}
-      whatsappUrl={`https://wa.me/${whatsappLider}?text=${mensagemWhatsApp}`}
+      whatsappUrl={whatsappUrl}
       nomeUsuario={formData.nome_completo}
+      lider={liderPrimeiroNome}
     />
   );
 
-  // Tela de visualização da ficha preenchida
+  // ─────────────────────────────────────────────────────────────
+  // Ficha pronta: leitura
+  // ─────────────────────────────────────────────────────────────
   if (viewMode === 'view' && existingAnamnese) {
-    const AccordionSection = ({
-      id, icon: Icon, title, iconBg, iconColor, children,
-    }: {
-      id: string; icon: React.ElementType; title: string;
-      iconBg: string; iconColor: string; children: React.ReactNode;
-    }) => {
-      const isOpen = openSections.has(id);
-      return (
-        <Card className="overflow-hidden border-border/60">
-          <button
-            type="button"
-            onClick={() => toggleSection(id)}
-            className="w-full flex items-center gap-3 p-4 text-left hover:bg-muted/30 transition-colors"
-          >
-            <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', iconBg)}>
-              <Icon className={cn('w-5 h-5', iconColor)} />
-            </div>
-            <span className="font-display text-base font-semibold flex-1">{title}</span>
-            <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
-          </button>
-          {isOpen && (
-            <div className="px-4 pb-4 border-t border-border/40">
-              {children}
-            </div>
-          )}
-        </Card>
-      );
-    };
+    const condicoesMarcadas = CONDICOES.filter((c) => formData[c.campo]);
+    const substancias = [
+      formData.tabaco && `Tabaco${formData.tabaco_frequencia ? ` · ${formData.tabaco_frequencia}` : ''}`,
+      formData.alcool && `Álcool${formData.alcool_frequencia ? ` · ${formData.alcool_frequencia}` : ''}`,
+      formData.cannabis && 'Cannabis',
+    ].filter(Boolean) as string[];
 
     return (
       <>
         {renderContraindicacaoModal()}
-        <div className="min-h-screen py-4 md:py-6">
-          <div className="container max-w-2xl mx-auto space-y-4">
+        <PageContainer maxWidth="sm">
+          <div className="space-y-4 pb-6">
+            {/* Cabeçalho da ficha */}
+            <header className="flex items-center gap-4">
+              <Avatar className="h-16 w-16 shrink-0">
+                <AvatarImage src={avatarUrl || undefined} alt="" />
+                <AvatarFallback className="bg-primary/10 text-xl font-semibold text-primary">
+                  {formData.nome_completo?.charAt(0)?.toUpperCase() || <User className="h-6 w-6" />}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-2xl font-semibold leading-tight text-foreground">
+                  {formData.nome_completo || 'Sua ficha'}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Ficha de saúde completa
+                  {updatedAt &&
+                    ` · atualizada em ${new Date(updatedAt).toLocaleDateString('pt-BR', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}`}
+                </p>
+              </div>
+            </header>
 
-            {/* Alerta de Ficha Incompleta */}
-            {isIncomplete && (
-              <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="font-semibold text-destructive text-sm">Atualização Necessária</h3>
-                    <p className="text-xs text-destructive/80 mt-1 leading-relaxed">
-                      Adicionamos os campos de <strong>Documento</strong> e <strong>Assinatura Digital</strong>. Por favor, atualize sua ficha.
-                    </p>
-                    <Button variant="destructive" size="sm" className="mt-2 h-7 text-xs" onClick={() => setViewMode('edit')}>
-                      Atualizar Agora
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Hero card */}
-            <Card className="overflow-hidden border-primary/20">
-              <div className="h-1.5 bg-primary" />
-              <CardContent className="p-5">
-                <div className="flex items-center gap-4">
-                  <div className="relative shrink-0">
-                    <Avatar className="w-16 h-16 border-4 border-primary/20 shadow-md">
-                      <AvatarImage src={avatarUrl || undefined} alt={formData.nome_completo} />
-                      <AvatarFallback className="bg-primary/10 text-primary text-xl font-semibold">
-                        {formData.nome_completo?.charAt(0)?.toUpperCase() || <User className="w-6 h-6" />}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-background flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5 text-white" />
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h2 className="font-display text-lg font-semibold text-foreground leading-tight truncate">
-                      {formData.nome_completo || 'Participante'}
-                    </h2>
-                    <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                      <Badge variant="outline" className="h-5 text-[10px] bg-success-subtle text-success dark:bg-success-subtle dark:text-success border-success/30 dark:border-success">
-                        <CheckCircle2 className="w-3 h-3 mr-1" />
-                        Ficha completa
-                      </Badge>
-                      {hasContraindicacoes && (
-                        <Badge variant="outline" className="h-5 text-[10px] bg-warning-subtle text-warning dark:bg-warning-subtle dark:text-warning border-warning/30">
-                          <AlertTriangle className="w-3 h-3 mr-1" />
-                          Atenção
-                        </Badge>
-                      )}
-                    </div>
-                    {updatedAt && (
-                      <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        Atualizado {new Date(updatedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-2 shrink-0">
-                    <Button variant="outline" size="sm" onClick={() => setViewMode('edit')} className="gap-1.5 h-8 text-xs">
-                      <Pencil className="w-3.5 h-3.5" />
-                      Editar
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => window.print()} className="gap-1.5 h-8 text-xs text-muted-foreground">
-                      <Download className="w-3.5 h-3.5" />
-                      Imprimir
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Resumo visual */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className={cn('p-3 rounded-xl border', hasContraindicacoes ? 'bg-warning-subtle border-warning/30 dark:border-warning' : 'bg-success-subtle border-success/30 dark:border-success')}>
-                <Heart className={cn('w-4 h-4 mb-1.5', hasContraindicacoes ? 'text-warning' : 'text-success')} />
-                <p className="text-[10px] text-muted-foreground leading-none mb-0.5">Saúde</p>
-                <p className={cn('text-sm font-semibold', hasContraindicacoes ? 'text-warning' : 'text-success')}>
-                  {hasContraindicacoes ? 'Atenção' : 'OK'}
-                </p>
-              </div>
-              <div className={cn('p-3 rounded-xl border', formData.sem_vicios ? 'bg-success-subtle border-success/30 dark:border-success' : 'bg-info-subtle border-info/30 dark:border-info')}>
-                <Pill className={cn('w-4 h-4 mb-1.5', formData.sem_vicios ? 'text-success' : 'text-info')} />
-                <p className="text-[10px] text-muted-foreground leading-none mb-0.5">Substâncias</p>
-                <p className={cn('text-sm font-semibold', formData.sem_vicios ? 'text-success' : 'text-info')}>
-                  {formData.sem_vicios ? 'Nenhuma' : 'Declarado'}
-                </p>
-              </div>
-              <div className={cn('p-3 rounded-xl border', formData.ja_consagrou ? 'bg-primary/12 border-primary/30 dark:border-primary' : 'bg-muted/50 border-border')}>
-                <Sparkles className={cn('w-4 h-4 mb-1.5', formData.ja_consagrou ? 'text-primary' : 'text-muted-foreground')} />
-                <p className="text-[10px] text-muted-foreground leading-none mb-0.5">Experiência</p>
-                <p className={cn('text-sm font-semibold', formData.ja_consagrou ? 'text-primary' : 'text-muted-foreground')}>
-                  {formData.ja_consagrou ? 'Experiente' : '1ª vez'}
-                </p>
-              </div>
-              <div className={cn('p-3 rounded-xl border', formData.aceite_permanencia ? 'bg-success-subtle border-success/30 dark:border-success' : 'bg-destructive-subtle border-destructive/30 dark:border-destructive')}>
-                <FileText className={cn('w-4 h-4 mb-1.5', formData.aceite_permanencia ? 'text-success' : 'text-destructive')} />
-                <p className="text-[10px] text-muted-foreground leading-none mb-0.5">Termos</p>
-                <p className={cn('text-sm font-semibold', formData.aceite_permanencia ? 'text-success' : 'text-destructive')}>
-                  {formData.aceite_permanencia ? 'Aceitos' : 'Pendente'}
-                </p>
-              </div>
+            <div className="flex gap-2 print:hidden">
+              <Button variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setViewMode('edit')}>
+                <Pencil className="mr-2 h-4 w-4" />
+                Atualizar ficha
+              </Button>
+              <Button variant="ghost" className="h-11 rounded-xl text-muted-foreground" onClick={() => window.print()}>
+                <Printer className="mr-2 h-4 w-4" />
+                Imprimir
+              </Button>
             </div>
 
-            {/* Seções accordion */}
-            <AccordionSection id="dados" icon={User} title="Dados Pessoais" iconBg="bg-info-subtle" iconColor="text-info">
-              <div className="pt-3">
-                <InfoItem label="Nome Completo" value={formData.nome_completo} icon={User} />
-                <InfoItem label="Data de Nascimento" value={formatDate(formData.data_nascimento)} icon={Calendar} />
-                <InfoItem label={formData.documento_tipo?.toUpperCase() || 'Documento'} value={formData.documento_valor} icon={Shield} />
-                <InfoItem label="Telefone" value={formData.telefone} icon={Phone} />
-                <InfoItem label="Contato de Emergência" value={formData.nome_contato_emergencia} icon={User} />
-                <InfoItem label="Telefone de Emergência" value={formData.contato_emergencia} icon={Phone} />
-                <InfoItem label="Parentesco" value={formData.parentesco_contato} icon={Shield} />
-                <InfoItem
-                  label="Como conheceu"
-                  value={
-                    formData.como_conheceu === 'indicacao' ? `Indicação${formData.indicado_por ? ` de ${formData.indicado_por}` : ''}` :
-                    formData.como_conheceu === 'instagram' ? 'Instagram' :
-                    formData.como_conheceu === 'facebook' ? 'Facebook' :
-                    formData.como_conheceu === 'google' ? 'Pesquisa no Google' :
-                    formData.como_conheceu === 'youtube' ? 'YouTube' :
-                    formData.como_conheceu === 'evento' ? 'Evento/Palestra' :
-                    formData.como_conheceu || '-'
-                  }
-                  icon={Users}
-                />
+            {isIncomplete && (
+              <div className="rounded-2xl bg-warning-subtle p-4 print:hidden">
+                <p className="text-sm font-semibold text-foreground">
+                  {!formData.documento_valor && !formData.assinatura
+                    ? 'Faltam o documento e a assinatura'
+                    : !formData.documento_valor
+                      ? 'Falta o número do documento'
+                      : 'Falta a sua assinatura'}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground/80">
+                  A ficha passou a pedir isso depois que você a preencheu. Leva um minuto.
+                </p>
+                <Button size="sm" className="mt-3 h-10 rounded-xl" onClick={() => setViewMode('edit')}>
+                  Completar agora
+                </Button>
               </div>
-            </AccordionSection>
-
-            {(documentoFrenteUrl || documentoVersoUrl) && (
-              <AccordionSection id="documento" icon={IdCard} title="Fotos do Documento" iconBg="bg-muted" iconColor="text-muted-foreground">
-                <div className="pt-3 grid grid-cols-2 gap-3">
-                  {documentoFrenteUrl && (
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground font-medium">Frente</p>
-                      <div className="rounded-lg overflow-hidden border bg-muted aspect-[3/2]">
-                        <img src={documentoFrenteUrl} alt="Frente" className="w-full h-full object-cover" />
-                      </div>
-                    </div>
-                  )}
-                  {documentoVersoUrl && (
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground font-medium">Verso</p>
-                      <div className="rounded-lg overflow-hidden border bg-muted aspect-[3/2]">
-                        <img src={documentoVersoUrl} alt="Verso" className="w-full h-full object-cover" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </AccordionSection>
             )}
 
-            <AccordionSection id="saude" icon={Heart} title="Histórico de Saúde" iconBg="bg-destructive-subtle" iconColor="text-destructive">
-              <div className="pt-3">
-                {formData.sem_doencas ? (
-                  <p className="text-success font-medium text-sm py-1 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Não possui doenças ou condições de saúde
-                  </p>
-                ) : (
-                  <div>
-                    {formData.pressao_alta && <InfoItem label="Pressão Alta" value={true} />}
-                    {formData.problemas_cardiacos && <InfoItem label="Problemas Cardíacos" value={true} />}
-                    {formData.historico_convulsivo && <InfoItem label="Histórico de Convulsões" value={true} />}
-                    {formData.diabetes && <InfoItem label="Diabetes" value={true} />}
-                    {formData.problemas_respiratorios && <InfoItem label="Problemas Respiratórios" value={true} />}
-                    {formData.problemas_renais && <InfoItem label="Problemas Renais" value={true} />}
-                    {formData.problemas_hepaticos && <InfoItem label="Problemas Hepáticos" value={true} />}
-                    {formData.transtorno_psiquiatrico && <InfoItem label="Transtorno Psiquiátrico" value={formData.transtorno_psiquiatrico_qual || 'Sim'} />}
-                    {formData.gestante_lactante && <InfoItem label="Gestante ou Lactante" value={true} />}
-                    {formData.uso_antidepressivos && <InfoItem label="Uso de Antidepressivos" value={formData.tipo_antidepressivo || 'Sim'} />}
-                  </div>
-                )}
-                <InfoItem label="Outros medicamentos" value={formData.uso_medicamentos} />
-                <InfoItem label="Alergias" value={formData.alergias} />
-                <InfoItem label="Cirurgias recentes" value={formData.cirurgias_recentes} />
+            {hasContraindicacoes && (
+              <div className="rounded-2xl bg-warning-subtle p-4 print:hidden">
+                <p className="text-sm font-semibold text-foreground">Converse com {liderPrimeiroNome} antes da cerimônia</p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground/80">
+                  Algumas respostas da sua ficha pedem essa conversa. Ela não impede sua participação: serve para
+                  cuidar de você.
+                </p>
+                <Button
+                  variant="outline"
+                  className="mt-3 h-10 rounded-xl bg-background"
+                  onClick={() => window.open(whatsappUrl, '_blank')}
+                >
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  Falar com {liderPrimeiroNome}
+                </Button>
               </div>
-            </AccordionSection>
+            )}
 
-            <AccordionSection id="substancias" icon={Pill} title="Uso de Substâncias" iconBg="bg-warning-subtle" iconColor="text-warning">
-              <div className="pt-3">
-                {formData.sem_vicios ? (
-                  <p className="text-success font-medium text-sm py-1 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Não faz uso de substâncias
-                  </p>
-                ) : (
-                  <div>
-                    {formData.tabaco && <InfoItem label="Tabaco" value={formData.tabaco_frequencia || 'Sim'} />}
-                    {formData.alcool && <InfoItem label="Álcool" value={formData.alcool_frequencia || 'Sim'} />}
-                    {formData.cannabis && <InfoItem label="Cannabis" value={true} />}
-                    {formData.outras_substancias && <InfoItem label="Outras" value={formData.outras_substancias} />}
-                  </div>
-                )}
-              </div>
-            </AccordionSection>
+            <SecaoFicha titulo="Seus dados">
+              <Linha rotulo="Nome" valor={formData.nome_completo} />
+              <Linha rotulo="Nascimento" valor={formatDate(formData.data_nascimento)} />
+              <Linha rotulo={formData.documento_tipo?.toUpperCase() || 'Documento'} valor={formData.documento_valor} />
+              <Linha rotulo="Telefone" valor={formData.telefone} />
+              <Linha
+                rotulo="Em caso de emergência"
+                valor={[
+                  formData.nome_contato_emergencia,
+                  formData.parentesco_contato && `(${formData.parentesco_contato})`,
+                  formData.contato_emergencia && `· ${formData.contato_emergencia}`,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              />
+              <Linha rotulo="Como chegou até nós" valor={rotuloComoConheceu(formData.como_conheceu, formData.indicado_por)} />
+            </SecaoFicha>
 
-            <AccordionSection id="experiencia" icon={Sparkles} title="Experiência Espiritual" iconBg="bg-primary/12 dark:bg-primary/20" iconColor="text-primary">
-              <div className="pt-3">
-                <InfoItem label="Já participou de cerimônias" value={formData.ja_consagrou} />
-                {formData.ja_consagrou && (
-                  <>
-                    <InfoItem label="Quantas vezes" value={formData.quantas_vezes_consagrou} />
-                    <InfoItem label="Como foi a experiência" value={formData.como_foi_experiencia} />
-                  </>
-                )}
-                <InfoItem label="Intenção" value={formData.intencao} />
-                <InfoItem label="Restrições alimentares" value={formData.restricao_alimentar} />
-              </div>
-            </AccordionSection>
-
-            <AccordionSection id="termos" icon={CheckCircle2} title="Termos e Assinatura" iconBg="bg-success-subtle" iconColor="text-success">
-              <div className="pt-3 space-y-2">
-                {[
-                  { key: 'aceite_contraindicacoes', label: 'Contraindicações aceitas', value: formData.aceite_contraindicacoes },
-                  { key: 'aceite_livre_vontade', label: 'Livre vontade confirmada', value: formData.aceite_livre_vontade },
-                  { key: 'aceite_termo_responsabilidade', label: 'Termo de responsabilidade aceito', value: formData.aceite_termo_responsabilidade },
-                  { key: 'aceite_permanencia', label: 'Permanência no templo aceita', value: formData.aceite_permanencia },
-                ].map(item => (
-                  <div key={item.key} className={cn('flex items-center gap-2 text-sm', item.value ? 'text-success' : 'text-destructive')}>
-                    {item.value ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <X className="w-4 h-4 shrink-0" />}
-                    <span>{item.label}</span>
-                  </div>
-                ))}
-                <div className={cn('flex items-center gap-2 text-sm', formData.aceite_uso_imagem ? 'text-warning' : 'text-muted-foreground')}>
-                  <Camera className="w-4 h-4 shrink-0" />
-                  <span>Uso de imagem {formData.aceite_uso_imagem ? 'autorizado' : 'não autorizado'}</span>
+            {(documentoFrenteUrl || documentoVersoUrl) && (
+              <SecaoFicha titulo="Fotos do documento">
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  {[
+                    { url: documentoFrenteUrl, lado: 'Frente' },
+                    { url: documentoVersoUrl, lado: 'Verso' },
+                  ].map(
+                    ({ url, lado }) =>
+                      url && (
+                        <figure key={lado} className="space-y-1.5">
+                          <div className="aspect-[3/2] overflow-hidden rounded-xl border bg-muted">
+                            <img src={url} alt={`${lado} do documento`} className="h-full w-full object-cover" />
+                          </div>
+                          <figcaption className="text-xs text-muted-foreground">{lado}</figcaption>
+                        </figure>
+                      )
+                  )}
                 </div>
-                {formData.assinatura && (
-                  <div className="pt-4 border-t border-border mt-2">
-                    <p className="text-xs text-muted-foreground mb-2">Assinado digitalmente:</p>
-                    <div className="bg-white rounded-lg border p-3 flex flex-col items-center">
-                      <img src={formData.assinatura} alt="Assinatura" className="max-h-20 object-contain" />
-                      <p className="text-[10px] text-muted-foreground font-mono uppercase mt-2 border-t border-border pt-2 w-full text-center">
-                        ID: {user?.id.substring(0, 8)} | {new Date().toLocaleDateString('pt-BR')}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </AccordionSection>
+              </SecaoFicha>
+            )}
 
+            <SecaoFicha titulo="Saúde">
+              <Linha
+                rotulo="Condições"
+                valor={
+                  formData.sem_doencas || condicoesMarcadas.length === 0
+                    ? 'Nenhuma'
+                    : condicoesMarcadas
+                        .map((c) => {
+                          if (c.campo === 'transtorno_psiquiatrico' && formData.transtorno_psiquiatrico_qual)
+                            return `${c.rotulo} (${formData.transtorno_psiquiatrico_qual})`;
+                          if (c.campo === 'uso_antidepressivos' && formData.tipo_antidepressivo)
+                            return `${c.rotulo} (${formData.tipo_antidepressivo})`;
+                          return c.rotulo;
+                        })
+                        .join(', ')
+                }
+              />
+              <Linha rotulo="Outra condição" valor={formData.outras_condicoes} />
+              <Linha rotulo="Acompanhamento psicológico" valor={formData.acompanhamento_psicologico ? 'Sim' : 'Não'} />
+              <Linha
+                rotulo="Família com psicose, bipolaridade ou esquizofrenia"
+                valor={formData.historico_familiar_psiquiatrico ? 'Sim' : 'Não'}
+              />
+              <Linha rotulo="Remédios em uso" valor={formData.uso_medicamentos} />
+              <Linha rotulo="Alergias" valor={formData.alergias} />
+              <Linha rotulo="Cirurgias recentes" valor={formData.cirurgias_recentes} />
+            </SecaoFicha>
+
+            <SecaoFicha titulo="Hábitos">
+              <Linha
+                rotulo="Substâncias"
+                valor={formData.sem_vicios || substancias.length === 0 ? 'Nenhuma' : substancias.join(', ')}
+              />
+              <Linha rotulo="Outras" valor={formData.outras_substancias} />
+            </SecaoFicha>
+
+            <SecaoFicha titulo="Sua caminhada">
+              <Linha
+                rotulo="Experiência"
+                valor={
+                  formData.ja_consagrou
+                    ? `Já participou${formData.quantas_vezes_consagrou ? ` · ${formData.quantas_vezes_consagrou}` : ''}`
+                    : 'Primeira vez'
+                }
+              />
+              {formData.ja_consagrou && <Linha rotulo="Como foi" valor={formData.como_foi_experiencia} />}
+              <Linha rotulo="Intenção" valor={formData.intencao} />
+              <Linha rotulo="Como está chegando" valor={formData.momento_atual} />
+              <Linha rotulo="Restrições alimentares" valor={formData.restricao_alimentar} />
+            </SecaoFicha>
+
+            <SecaoFicha titulo="Termos e assinatura">
+              {TERMOS.map((t) => (
+                <Linha key={t.campo} rotulo={t.titulo} valor={formData[t.campo] ? 'Aceito' : 'Pendente'} />
+              ))}
+              <Linha rotulo="Uso de imagem" valor={formData.aceite_uso_imagem ? 'Autorizado' : 'Não autorizado'} />
+              {formData.assinatura && (
+                <div className="mt-3 flex justify-center rounded-xl border bg-white p-3">
+                  <img src={formData.assinatura} alt="Sua assinatura" className="max-h-20 object-contain" />
+                </div>
+              )}
+            </SecaoFicha>
           </div>
-        </div>
+        </PageContainer>
       </>
     );
   }
+
+  // ─────────────────────────────────────────────────────────────
+  // Preenchimento por passos
+  // ─────────────────────────────────────────────────────────────
+  const passoAtual = PASSOS[step - 1];
+  const erroDe = (campo: string) => errors[campo] || undefined;
+  const borda = (campo: string) => (errors[campo] ? 'border-destructive focus-visible:ring-destructive' : '');
 
   return (
     <>
       {renderFullScreenSignature()}
       {renderContraindicacaoModal()}
-      <div className="min-h-screen py-4 md:py-6">
-        <div className="container max-w-2xl mx-auto">
-          {/* Para quem chega: por que a ficha vem antes de tudo. Substitui a
-              janela que abria por cima deste formulário explicando ele mesmo. */}
-        {viewMode === 'new' && !existingAnamnese && (
-          <section
-            aria-labelledby="ficha-por-que"
-            className="mb-6 rounded-2xl border border-border bg-card p-5 animate-fade-in"
-          >
-            <h2 id="ficha-por-que" className="font-body text-base font-semibold text-foreground">
-              Antes de tudo, a sua ficha
-            </h2>
-            <ul className="mt-3 space-y-3">
-              {[
-                { icon: Heart, text: 'Ela conta à equipe sua saúde e suas intenções, para te acolher com segurança em cada cerimônia.' },
-                { icon: ShieldCheck, text: 'É confidencial: serve só para cuidar de você.' },
-                { icon: CalendarCheck, text: 'Com ela completa, o portal inteiro se abre, e você pode se inscrever e confirmar presença.' },
-              ].map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                  <p className="text-sm leading-relaxed text-foreground/85">{text}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+      <PageContainer maxWidth="sm">
+        <div className="pb-6">
+          <PageHeader
+            size="compact"
+            title={viewMode === 'edit' ? 'Atualize sua ficha' : 'Sua ficha de saúde'}
+            description={
+              viewMode === 'edit'
+                ? 'Mude só o que mudou. O resto já está preenchido.'
+                : primeiroNome
+                  ? `${primeiroNome}, são seis passos curtos. O que você escreve aqui fica só com a equipe.`
+                  : 'São seis passos curtos. O que você escreve aqui fica só com a equipe.'
+            }
+          />
 
-        {/* Header */}
-        <div className="text-center mb-8 animate-fade-in">
-          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 ring-4 ring-primary/10">
-            <Heart className="w-8 h-8 text-primary" />
-          </div>
-          <h1 className="font-display text-2xl md:text-3xl font-medium text-foreground mb-2">
-            {viewMode === 'edit' ? 'Atualize sua Ficha' : 'Sua Ficha de Saúde'}
-          </h1>
-          <p className="text-muted-foreground font-body text-sm max-w-sm mx-auto leading-relaxed">
-            {viewMode === 'edit'
-              ? 'Atualize suas informações para que possamos continuar cuidando de você.'
-              : formData.nome_completo
-                ? `Olá, ${formData.nome_completo.split(' ')[0]}! Leva poucos minutos e é fundamental para sua segurança.`
-                : 'Estas informações são confidenciais e essenciais para sua segurança nas cerimônias.'}
-          </p>
-          {viewMode === 'edit' && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setViewMode('view')}
-              className="mt-2 gap-2"
-            >
-              <X className="w-4 h-4" />
-              Cancelar edição
-            </Button>
+          {/* Para quem chega: por que a ficha vem antes de tudo. */}
+          {viewMode === 'new' && !existingAnamnese && step === 1 && (
+            <section aria-labelledby="ficha-por-que" className="mb-5 rounded-2xl border border-border/70 bg-card p-4">
+              <h2 id="ficha-por-que" className="text-sm font-semibold text-foreground">
+                Por que a ficha vem antes de tudo
+              </h2>
+              <ul className="mt-3 space-y-3">
+                {[
+                  { icon: Heart, text: 'Ela conta à equipe sua saúde e suas intenções, para te acolher com segurança.' },
+                  { icon: ShieldCheck, text: 'É confidencial: serve só para cuidar de você.' },
+                  { icon: CalendarCheck, text: 'Com ela completa, você pode se inscrever nas cerimônias.' },
+                ].map(({ icon: Icon, text }) => (
+                  <li key={text} className="flex items-start gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <p className="text-sm leading-relaxed text-foreground/85">{text}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-        </div>
 
-        {/* Stepper — mobile */}
-        <div className="sm:hidden flex items-center justify-between mb-6 px-1">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold shadow-md shadow-primary/30">
-              {step}
+          {/* Onde a pessoa está */}
+          <nav aria-label="Passos da ficha" className="mb-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                Passo {step} de {PASSOS.length}
+              </p>
+              {lastSaved && <p className="text-xs text-muted-foreground">Rascunho guardado neste aparelho</p>}
             </div>
-            <div>
-              <p className="text-[11px] text-muted-foreground">Passo {step} de {steps.length}</p>
-              <p className="text-sm font-semibold">{steps[step - 1].title}</p>
-            </div>
-          </div>
-          <div className="flex gap-1 items-center">
-            {lastSaved && (
-              <Cloud className="w-3 h-3 text-success mr-1" />
-            )}
-            {steps.map((s) => (
-              <div
-                key={s.number}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  s.number < step ? 'w-5 bg-primary' :
-                  s.number === step ? 'w-5 bg-primary/60' :
-                  'w-3 bg-muted'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Stepper — desktop */}
-        <div className="hidden sm:flex items-start justify-center mb-8 px-2">
-          {steps.map((s, i) => (
-            <React.Fragment key={s.number}>
-              <button
-                type="button"
-                onClick={() => { if (s.number < step) { setStepDirection('backward'); setStep(s.number); } }}
-                className={`flex flex-col items-center gap-1.5 ${s.number < step ? 'cursor-pointer' : 'cursor-default'}`}
-              >
-                <div className={`w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                  step === s.number
-                    ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/30 scale-110'
-                    : step > s.number
-                    ? 'bg-primary/15 border-primary text-primary'
-                    : 'bg-background border-border text-muted-foreground'
-                }`}>
-                  {step > s.number ? <Check className="w-4 h-4" /> : <s.icon className="w-4 h-4" />}
-                </div>
-                <span className={`text-[11px] font-medium whitespace-nowrap transition-colors ${
-                  step === s.number ? 'text-primary' :
-                  step > s.number ? 'text-primary/70' :
-                  'text-muted-foreground'
-                }`}>
-                  {s.title}
-                </span>
-              </button>
-              {i < steps.length - 1 && (
-                <div className={`flex-1 h-0.5 mt-4 mx-1 transition-all duration-500 ${
-                  step > s.number + 1 ? 'bg-primary' :
-                  step > s.number ? 'bg-primary/40' :
-                  'bg-border'
-                }`} />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
-
-        {lastSaved && (
-          <div className="hidden sm:flex justify-center mb-3">
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Cloud className="w-3 h-3 text-success" />
-              Rascunho salvo automaticamente
-            </span>
-          </div>
-        )}
-
-        {/* Progress bar */}
-        <div className="mb-5">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs text-muted-foreground">Progresso</span>
-            <span className="text-xs font-semibold text-primary">{calculateProgress()}%</span>
-          </div>
-          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all duration-500"
-              style={{ width: `${calculateProgress()}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Form Card */}
-        <Card key={step} className={stepDirection === 'forward' ? 'animate-slide-in-right' : 'animate-slide-in-left'}>
-          {/* Step 1: Dados Pessoais */}
-          {step === 1 && (
-            <>
-              <CardHeader>
-                <CardTitle className="font-display text-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-info-subtle flex items-center justify-center shrink-0">
-                    <User className="w-5 h-5 text-info" />
-                  </div>
-                  Dados Pessoais
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed pt-1">
-                  Precisamos conhecer você para garantir um acolhimento personalizado e seguro.
-                </CardDescription>
-                <CardDescription>Informações básicas para contato.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5 md:space-y-4">
-                {/* Upload de Foto */}
-                <div className="flex flex-col items-center gap-3 pb-4 border-b">
-                  <div className="relative">
-                    <Avatar className="w-24 h-24 border-4 border-primary/20">
-                      <AvatarImage src={avatarUrl || undefined} alt="Sua foto" />
-                      <AvatarFallback className="bg-primary/10 text-primary text-2xl">
-                        {formData.nome_completo?.charAt(0)?.toUpperCase() || <User className="w-8 h-8" />}
-                      </AvatarFallback>
-                    </Avatar>
+            <ol className="mt-2 grid grid-cols-6 gap-1.5">
+              {PASSOS.map((p, i) => {
+                const n = i + 1;
+                const feito = n < step;
+                return (
+                  <li key={p.titulo}>
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isUploadingAvatar}
-                      className="absolute bottom-0 right-0 p-2 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+                      disabled={!feito}
+                      onClick={() => irPara(n)}
+                      aria-current={n === step ? 'step' : undefined}
+                      aria-label={feito ? `Voltar para ${p.titulo}` : p.titulo}
+                      className="group flex w-full flex-col gap-1.5 py-1.5 text-left disabled:cursor-default"
                     >
-                      {isUploadingAvatar ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Camera className="w-4 h-4" />
-                      )}
+                      <span className={cn('h-1.5 w-full rounded-full transition-colors', n <= step ? 'bg-primary' : 'bg-muted')} />
+                      <span
+                        className={cn(
+                          'hidden truncate text-xs sm:block',
+                          n === step ? 'font-semibold text-foreground' : 'text-muted-foreground',
+                          feito && 'group-hover:text-foreground'
+                        )}
+                      >
+                        {p.titulo}
+                      </span>
                     </button>
-                  </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleAvatarUpload}
-                    className="hidden"
-                  />
-                  <p className="text-xs text-muted-foreground text-center">
-                    Clique no ícone para adicionar sua foto<br />
-                    (aparecerá nas suas partilhas)
-                  </p>
-                </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
 
-                <div className="space-y-2">
-                  <Label htmlFor="nome" className={errors.nome_completo ? "text-destructive" : ""}>Nome Completo *</Label>
-                  <Input
-                    id="nome"
-                    value={formData.nome_completo}
-                    onChange={(e) => updateField('nome_completo', e.target.value)}
-                    placeholder="Seu nome completo"
-                    autoComplete="name"
-                    className={errors.nome_completo ? "border-destructive focus-visible:ring-destructive" : ""}
-                  />
-                  {errors.nome_completo && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.nome_completo}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="nascimento" className={errors.data_nascimento ? "text-destructive" : ""}>Data de Nascimento *</Label>
-                  <Input
-                    id="nascimento"
-                    type="date"
-                    value={formData.data_nascimento}
-                    onChange={(e) => updateField('data_nascimento', e.target.value)}
-                    autoComplete="bday"
-                    className={errors.data_nascimento ? "border-destructive focus-visible:ring-destructive" : ""}
-                  />
-                  {errors.data_nascimento && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.data_nascimento}</p>}
-                </div>
+          <section
+            key={step}
+            aria-labelledby="passo-titulo"
+            className="animate-fade-in rounded-2xl border border-border/70 bg-card p-4 sm:p-6"
+          >
+            <h2 id="passo-titulo" className="font-display text-xl font-semibold text-foreground">
+              {passoAtual.titulo}
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{passoAtual.descricao}</p>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="documento_tipo">Tipo de Documento *</Label>
-                    <select
-                      id="documento_tipo"
-                      value={formData.documento_tipo}
-                      onChange={(e) => updateField('documento_tipo', e.target.value as 'cpf' | 'rg')}
-                      className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="cpf">CPF</option>
-                      <option value="rg">RG</option>
-                    </select>
-                  </div>
-                  <div className="md:col-span-2 space-y-2">
-                    <Label htmlFor="documento_valor" className={errors.documento_valor ? "text-destructive" : ""}>
-                      Número do {formData.documento_tipo?.toUpperCase()} *
-                    </Label>
-                    <Input
-                      id="documento_valor"
-                      value={formData.documento_valor}
-                      onChange={(e) => updateField('documento_valor', e.target.value)}
-                      placeholder={`Digite seu ${formData.documento_tipo?.toUpperCase()}`}
-                      className={errors.documento_valor ? "border-destructive focus-visible:ring-destructive" : ""}
+            <div className="mt-6 space-y-8">
+              {/* ── Passo 1: Dados ── */}
+              {step === 1 && (
+                <>
+                  <Bloco titulo="Você">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-16 w-16 shrink-0">
+                        <AvatarImage src={avatarUrl || undefined} alt="" />
+                        <AvatarFallback className="bg-primary/10 text-xl text-primary">
+                          {formData.nome_completo?.charAt(0)?.toUpperCase() || <User className="h-6 w-6" />}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">
+                          Sua foto <span className="font-normal text-muted-foreground">(opcional)</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">Aparece nas suas partilhas.</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2 h-9 rounded-xl"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isUploadingAvatar}
+                        >
+                          {isUploadingAvatar ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <Camera className="mr-2 h-4 w-4" />
+                          )}
+                          {avatarUrl ? 'Trocar foto' : 'Escolher foto'}
+                        </Button>
+                      </div>
+                      <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                    </div>
+
+                    <Campo id="nome" rotulo="Nome completo" erro={erroDe('nome_completo')}>
+                      <Input
+                        id="nome"
+                        value={formData.nome_completo}
+                        onChange={(e) => updateField('nome_completo', e.target.value)}
+                        placeholder="Como está no documento"
+                        autoComplete="name"
+                        className={borda('nome_completo')}
+                      />
+                    </Campo>
+                    <Campo id="nascimento" rotulo="Data de nascimento" erro={erroDe('data_nascimento')}>
+                      <Input
+                        id="nascimento"
+                        type="date"
+                        value={formData.data_nascimento}
+                        onChange={(e) => updateField('data_nascimento', e.target.value)}
+                        autoComplete="bday"
+                        className={borda('data_nascimento')}
+                      />
+                    </Campo>
+                  </Bloco>
+
+                  <Bloco titulo="Documento" descricao="Para confirmar quem está participando.">
+                    <Escolha
+                      rotulo="Tipo de documento"
+                      valor={formData.documento_tipo}
+                      onEscolher={(v) => updateField('documento_tipo', v as 'cpf' | 'rg')}
+                      opcoes={[
+                        { valor: 'cpf', rotulo: 'CPF' },
+                        { valor: 'rg', rotulo: 'RG' },
+                      ]}
                     />
-                    {errors.documento_valor && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.documento_valor}</p>}
-                  </div>
-                </div>
-
-                {/* Upload de fotos do documento */}
-                <div className="pt-4 border-t border-border">
-                  <h4 className="font-medium mb-3 flex items-center gap-2 text-sm">
-                    <IdCard className="w-4 h-4 text-primary" />
-                    Foto do Documento (opcional)
-                  </h4>
-                  <p className="text-xs text-muted-foreground mb-4">
-                    Envie uma foto da frente (e verso, se RG) do seu documento para facilitar a verificação.
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Frente */}
+                    <Campo
+                      id="documento_valor"
+                      rotulo={`Número do ${formData.documento_tipo?.toUpperCase()}`}
+                      erro={erroDe('documento_valor')}
+                    >
+                      <Input
+                        id="documento_valor"
+                        inputMode="numeric"
+                        value={formData.documento_valor}
+                        onChange={(e) => updateField('documento_valor', e.target.value)}
+                        placeholder={formData.documento_tipo === 'cpf' ? '000.000.000-00' : 'Só os números'}
+                        className={borda('documento_valor')}
+                      />
+                    </Campo>
                     <div className="space-y-2">
-                      <Label className="text-xs font-medium">Frente do Documento</Label>
-                      <div className="relative border-2 border-dashed border-border rounded-lg p-4 flex flex-col items-center justify-center gap-3 min-h-[140px]">
-                        {documentoFrenteUrl ? (
-                          <>
-                            <img
-                              src={documentoFrenteUrl}
-                              alt="Frente do documento"
-                              className="max-h-[120px] rounded object-contain"
-                            />
-                            <button
-                              type="button"
-                              className="absolute top-1 right-1 bg-background border border-border rounded-full p-1 hover:bg-destructive hover:text-white transition-colors"
-                              onClick={() => setDocumentoFrenteUrl(null)}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              className="text-xs text-primary underline"
-                              onClick={() => docFrenteInputRef.current?.click()}
-                            >
-                              Trocar imagem
-                            </button>
-                          </>
-                        ) : isUploadingDocFrente ? (
-                          <>
-                            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                            <span className="text-xs text-muted-foreground">Enviando...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="w-5 h-5 text-muted-foreground" />
-                            <span className="text-xs text-muted-foreground text-center">Escolha como enviar:</span>
-                            <div className="flex gap-2 w-full">
-                              <button
-                                type="button"
-                                className="flex-1 flex flex-col items-center gap-1 py-2 px-3 rounded-lg border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors text-xs font-medium"
-                                onClick={() => docFrenteCameraRef.current?.click()}
-                              >
-                                <Camera className="w-4 h-4" />
-                                Câmera
-                              </button>
-                              <button
-                                type="button"
-                                className="flex-1 flex flex-col items-center gap-1 py-2 px-3 rounded-lg border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors text-xs font-medium"
-                                onClick={() => docFrenteInputRef.current?.click()}
-                              >
-                                <Upload className="w-4 h-4" />
-                                Galeria
-                              </button>
-                            </div>
-                          </>
-                        )}
+                      <p className="text-sm font-medium text-foreground">
+                        Foto do documento <span className="font-normal text-muted-foreground">(opcional)</span>
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Agiliza a conferência no dia. {formData.documento_tipo === 'rg' ? 'Frente e verso.' : 'Só a frente basta.'}
+                      </p>
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <FotoDocumento
+                          lado="Frente"
+                          url={documentoFrenteUrl}
+                          enviando={isUploadingDocFrente}
+                          onCamera={() => docFrenteCameraRef.current?.click()}
+                          onGaleria={() => docFrenteInputRef.current?.click()}
+                          onRemover={() => setDocumentoFrenteUrl(null)}
+                        />
+                        <FotoDocumento
+                          lado="Verso"
+                          url={documentoVersoUrl}
+                          enviando={isUploadingDocVerso}
+                          onCamera={() => docVersoCameraRef.current?.click()}
+                          onGaleria={() => docVersoInputRef.current?.click()}
+                          onRemover={() => setDocumentoVersoUrl(null)}
+                        />
                       </div>
-                      <input
-                        ref={docFrenteCameraRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        onChange={(e) => handleDocumentUpload(e, 'frente')}
-                      />
-                      <input
-                        ref={docFrenteInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleDocumentUpload(e, 'frente')}
-                      />
+                      <input ref={docFrenteCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleDocumentUpload(e, 'frente')} />
+                      <input ref={docFrenteInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleDocumentUpload(e, 'frente')} />
+                      <input ref={docVersoCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleDocumentUpload(e, 'verso')} />
+                      <input ref={docVersoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleDocumentUpload(e, 'verso')} />
                     </div>
+                  </Bloco>
 
-                    {/* Verso */}
-                    <div className="space-y-2">
-                      <Label className="text-xs font-medium">Verso do Documento {formData.documento_tipo === 'rg' ? '' : '(se RG)'}</Label>
-                      <div className="relative border-2 border-dashed border-border rounded-lg p-4 flex flex-col items-center justify-center gap-3 min-h-[140px]">
-                        {documentoVersoUrl ? (
-                          <>
-                            <img
-                              src={documentoVersoUrl}
-                              alt="Verso do documento"
-                              className="max-h-[120px] rounded object-contain"
-                            />
-                            <button
-                              type="button"
-                              className="absolute top-1 right-1 bg-background border border-border rounded-full p-1 hover:bg-destructive hover:text-white transition-colors"
-                              onClick={() => setDocumentoVersoUrl(null)}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              className="text-xs text-primary underline"
-                              onClick={() => docVersoInputRef.current?.click()}
-                            >
-                              Trocar imagem
-                            </button>
-                          </>
-                        ) : isUploadingDocVerso ? (
-                          <>
-                            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                            <span className="text-xs text-muted-foreground">Enviando...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="w-5 h-5 text-muted-foreground" />
-                            <span className="text-xs text-muted-foreground text-center">Escolha como enviar:</span>
-                            <div className="flex gap-2 w-full">
-                              <button
-                                type="button"
-                                className="flex-1 flex flex-col items-center gap-1 py-2 px-3 rounded-lg border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors text-xs font-medium"
-                                onClick={() => docVersoCameraRef.current?.click()}
-                              >
-                                <Camera className="w-4 h-4" />
-                                Câmera
-                              </button>
-                              <button
-                                type="button"
-                                className="flex-1 flex flex-col items-center gap-1 py-2 px-3 rounded-lg border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors text-xs font-medium"
-                                onClick={() => docVersoInputRef.current?.click()}
-                              >
-                                <Upload className="w-4 h-4" />
-                                Galeria
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                      <input
-                        ref={docVersoCameraRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        onChange={(e) => handleDocumentUpload(e, 'verso')}
+                  <Bloco titulo="Contato">
+                    <Campo id="telefone" rotulo="Seu telefone (WhatsApp)" erro={erroDe('telefone')}>
+                      <Input
+                        id="telefone"
+                        type="tel"
+                        inputMode="tel"
+                        value={formData.telefone}
+                        onChange={(e) => updateField('telefone', e.target.value)}
+                        placeholder="(00) 00000-0000"
+                        autoComplete="tel"
+                        className={borda('telefone')}
                       />
-                      <input
-                        ref={docVersoInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleDocumentUpload(e, 'verso')}
+                    </Campo>
+                  </Bloco>
+
+                  <Bloco
+                    titulo="Em caso de emergência"
+                    descricao="Quem a equipe deve chamar se você precisar de ajuda durante ou depois da cerimônia."
+                  >
+                    <Campo id="nome_contato_emergencia" rotulo="Nome" erro={erroDe('nome_contato_emergencia')}>
+                      <Input
+                        id="nome_contato_emergencia"
+                        value={formData.nome_contato_emergencia}
+                        onChange={(e) => updateField('nome_contato_emergencia', e.target.value)}
+                        placeholder="Nome da pessoa"
+                        className={borda('nome_contato_emergencia')}
                       />
-                    </div>
-                  </div>
-                </div>
+                    </Campo>
+                    <Campo id="emergencia" rotulo="Telefone" erro={erroDe('contato_emergencia')}>
+                      <Input
+                        id="emergencia"
+                        type="tel"
+                        inputMode="tel"
+                        value={formData.contato_emergencia}
+                        onChange={(e) => updateField('contato_emergencia', e.target.value)}
+                        placeholder="(00) 00000-0000"
+                        className={borda('contato_emergencia')}
+                      />
+                    </Campo>
+                    <Campo id="parentesco" rotulo="Quem é essa pessoa para você" opcional>
+                      <Input
+                        id="parentesco"
+                        value={formData.parentesco_contato}
+                        onChange={(e) => updateField('parentesco_contato', e.target.value)}
+                        placeholder="Mãe, cônjuge, amiga..."
+                      />
+                    </Campo>
+                  </Bloco>
 
-                <div className="space-y-2">
-                  <Label htmlFor="telefone" className={errors.telefone ? "text-destructive" : ""}>Telefone *</Label>
-                  <Input
-                    id="telefone"
-                    type="tel"
-                    inputMode="tel"
-                    value={formData.telefone}
-                    onChange={(e) => updateField('telefone', e.target.value)}
-                    placeholder="(00) 00000-0000"
-                    autoComplete="tel"
-                    className={errors.telefone ? "border-destructive focus-visible:ring-destructive" : ""}
-                  />
-                  {errors.telefone && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.telefone}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="nome_contato_emergencia" className={errors.nome_contato_emergencia ? "text-destructive" : ""}>Nome do Contato de Emergência *</Label>
-                  <Input
-                    id="nome_contato_emergencia"
-                    value={formData.nome_contato_emergencia}
-                    onChange={(e) => updateField('nome_contato_emergencia', e.target.value)}
-                    placeholder="Nome completo do contato"
-                    className={errors.nome_contato_emergencia ? "border-destructive focus-visible:ring-destructive" : ""}
-                  />
-                  {errors.nome_contato_emergencia && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.nome_contato_emergencia}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="emergencia" className={errors.contato_emergencia ? "text-destructive" : ""}>Telefone do Contato de Emergência *</Label>
-                  <Input
-                    id="emergencia"
-                    type="tel"
-                    inputMode="tel"
-                    value={formData.contato_emergencia}
-                    onChange={(e) => updateField('contato_emergencia', e.target.value)}
-                    placeholder="(00) 00000-0000"
-                    className={errors.contato_emergencia ? "border-destructive focus-visible:ring-destructive" : ""}
-                  />
-                  {errors.contato_emergencia && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.contato_emergencia}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="parentesco">Parentesco/Relação</Label>
-                  <Input
-                    id="parentesco"
-                    value={formData.parentesco_contato}
-                    onChange={(e) => updateField('parentesco_contato', e.target.value)}
-                    placeholder="Ex: Mãe, Pai, Cônjuge, Amigo(a)"
-                  />
-                </div>
-
-                {/* Como conheceu */}
-                <div className="pt-4 border-t border-border">
-                  <h4 className="font-medium mb-3 flex items-center gap-2">
-                    <Users className="w-4 h-4 text-primary" />
-                    Como nos conheceu?
-                  </h4>
-                  <div className="space-y-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="como_conheceu">Como conheceu o Templo? *</Label>
+                  <Bloco titulo="Como chegou até nós">
+                    <Campo id="como_conheceu" rotulo="Como conheceu o templo" erro={erroDe('como_conheceu')}>
                       <select
                         id="como_conheceu"
                         value={formData.como_conheceu}
                         onChange={(e) => updateField('como_conheceu', e.target.value)}
-                        className={`w-full h-10 px-3 rounded-md border bg-background text-sm ${errors.como_conheceu ? 'border-destructive' : 'border-input'}`}
+                        className={cn(
+                          'h-12 w-full rounded-xl border bg-background px-3 text-base md:h-10 md:text-sm',
+                          'focus:outline-none focus:ring-2 focus:ring-ring',
+                          errors.como_conheceu ? 'border-destructive' : 'border-input'
+                        )}
                       >
-                        <option value="">Selecione...</option>
-                        <option value="indicacao">Indicação de amigo/conhecido</option>
-                        <option value="instagram">Instagram</option>
-                        <option value="facebook">Facebook</option>
-                        <option value="google">Pesquisa no Google</option>
-                        <option value="youtube">YouTube</option>
-                        <option value="evento">Evento/Palestra</option>
-                        <option value="outro">Outro</option>
+                        <option value="">Escolha uma opção</option>
+                        {COMO_CONHECEU.map((o) => (
+                          <option key={o.valor} value={o.valor}>
+                            {o.rotulo}
+                          </option>
+                        ))}
                       </select>
-                      {errors.como_conheceu && (
-                        <p className="text-xs text-destructive">{errors.como_conheceu}</p>
-                      )}
-                    </div>
-
+                    </Campo>
                     {formData.como_conheceu === 'indicacao' && (
-                      <div className="space-y-2">
-                        <Label htmlFor="indicado_por">Quem indicou?</Label>
+                      <Campo id="indicado_por" rotulo="Quem indicou" opcional>
                         <Input
                           id="indicado_por"
                           value={formData.indicado_por}
                           onChange={(e) => updateField('indicado_por', e.target.value)}
                           placeholder="Nome de quem indicou"
                         />
-                      </div>
+                      </Campo>
                     )}
-                  </div>
-                </div>
-              </CardContent>
-            </>
-          )}
+                  </Bloco>
+                </>
+              )}
 
-          {/* Step 2: Saúde */}
-          {step === 2 && (
-            <>
-              <CardHeader>
-                <CardTitle className="font-display text-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-destructive-subtle flex items-center justify-center shrink-0">
-                    <Heart className="w-5 h-5 text-destructive" />
-                  </div>
-                  Histórico de Saúde
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed pt-1">
-                  A Ayahuasca interage com o organismo de formas específicas. Seja honesto — estas informações são confidenciais e nos ajudam a cuidar de você com segurança.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                {/* Este aviso aparece no instante em que a pessoa é honesta sobre
-                    a própria saúde. Antes ele era vermelho e mandava "converse com
-                    o facilitador" sem oferecer nenhuma forma de fazer isso — quem
-                    quer participar tende a desmarcar e mentir, que é justamente o
-                    risco que a ficha existe para evitar. Agora é aviso, não recusa,
-                    e o caminho para a conversa está aqui, no mesmo card. */}
-                {hasContraindicacoes && (
-                  <div className="p-4 bg-warning-subtle border border-warning/30 dark:border-warning rounded-xl space-y-3">
-                    <div className="flex items-start gap-3">
-                      <AlertTriangle className="w-5 h-5 text-warning flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-warning text-sm">Vamos conversar antes</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Algumas condições que você marcou pedem uma avaliação antes da
-                          consagração. Isso <strong>não impede</strong> sua participação —
-                          quem decide é {APP_CONFIG.contacts.liderNome.split(' ')[0]}, junto com você.
-                          Continue preenchendo com sinceridade; é assim que conseguimos cuidar de você.
-                        </p>
-                      </div>
+              {/* ── Passo 2: Saúde ── */}
+              {step === 2 && (
+                <>
+                  {/* Aparece no instante em que a pessoa é honesta sobre a própria
+                      saúde: é aviso, não recusa, e o caminho para a conversa está
+                      aqui mesmo. Um aviso que só manda "procure o facilitador"
+                      ensina a desmarcar e mentir. */}
+                  {hasContraindicacoes && (
+                    <div className="rounded-2xl bg-warning-subtle p-4">
+                      <p className="text-sm font-semibold text-foreground">Vamos conversar antes</p>
+                      <p className="mt-1 text-sm leading-relaxed text-foreground/80">
+                        Algumas respostas pedem uma avaliação antes da consagração. Isso não impede sua participação:
+                        quem decide é {liderPrimeiroNome}, junto com você. Continue respondendo com sinceridade.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-3 h-10 w-full rounded-xl bg-background"
+                        onClick={() => window.open(whatsappUrl, '_blank')}
+                      >
+                        <MessageCircle className="mr-2 h-4 w-4" />
+                        Falar com {liderPrimeiroNome} agora
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full gap-2"
-                      onClick={() => window.open(`https://wa.me/${whatsappLider}?text=${mensagemWhatsApp}`, '_blank')}
+                  )}
+
+                  <Bloco
+                    titulo="Você tem alguma destas condições?"
+                    descricao="Marque todas que se aplicam, mesmo que estejam controladas com remédio."
+                  >
+                    <div className="space-y-2" role="group" aria-label="Condições de saúde">
+                      {CONDICOES.map((c) => (
+                        <Marcavel
+                          key={c.campo}
+                          marcado={formData[c.campo] as boolean}
+                          rotulo={c.rotulo}
+                          descricao={c.descricao}
+                          aviso={c.conversar ? `Pede uma conversa com ${liderPrimeiroNome} antes.` : undefined}
+                          onAlternar={() => {
+                            const marcado = !(formData[c.campo] as boolean);
+                            updateMultipleFields({ [c.campo]: marcado, ...(marcado ? { sem_doencas: false } : {}) });
+                            if (errors.saude) setErrors((e) => ({ ...e, saude: '' }));
+                          }}
+                        >
+                          {c.campo === 'transtorno_psiquiatrico' ? (
+                            <Campo id="transtorno_qual" rotulo="Qual diagnóstico?" opcional>
+                              <Input
+                                id="transtorno_qual"
+                                value={formData.transtorno_psiquiatrico_qual}
+                                onChange={(e) => updateField('transtorno_psiquiatrico_qual', e.target.value)}
+                                placeholder="Ex.: transtorno bipolar, síndrome do pânico"
+                              />
+                            </Campo>
+                          ) : c.campo === 'uso_antidepressivos' ? (
+                            <Campo id="tipo_antidepressivo" rotulo="Qual remédio e a dose?" opcional>
+                              <Input
+                                id="tipo_antidepressivo"
+                                value={formData.tipo_antidepressivo}
+                                onChange={(e) => updateField('tipo_antidepressivo', e.target.value)}
+                                placeholder="Ex.: sertralina 50 mg"
+                              />
+                            </Campo>
+                          ) : null}
+                        </Marcavel>
+                      ))}
+                      <Marcavel
+                        marcado={formData.sem_doencas}
+                        rotulo="Nenhuma destas se aplica a mim"
+                        onAlternar={() => {
+                          if (!formData.sem_doencas) {
+                            updateMultipleFields({
+                              sem_doencas: true,
+                              ...Object.fromEntries(CONDICOES.map((c) => [c.campo, false])),
+                            });
+                          } else {
+                            updateField('sem_doencas', false);
+                          }
+                          if (errors.saude) setErrors((e) => ({ ...e, saude: '' }));
+                        }}
+                      />
+                    </div>
+                    {errors.saude && (
+                      <p role="alert" className="text-sm font-medium text-destructive-ink">
+                        {errors.saude}
+                      </p>
+                    )}
+                    <Campo
+                      id="outras_condicoes"
+                      rotulo="Outra condição de saúde"
+                      opcional
+                      dica="Algo que não está na lista: tireoide, enxaqueca, labirintite, uma doença crônica..."
                     >
-                      <MessageCircle className="w-4 h-4" />
-                      Falar com {APP_CONFIG.contacts.liderNome.split(' ')[0]} agora
-                    </Button>
-                  </div>
-                )}
+                      <Textarea
+                        id="outras_condicoes"
+                        value={formData.outras_condicoes}
+                        onChange={(e) => updateField('outras_condicoes', e.target.value)}
+                        className="min-h-[80px]"
+                      />
+                    </Campo>
+                  </Bloco>
 
-                {/* Opção de não ter doenças */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!formData.sem_doencas) {
-                      updateMultipleFields({
-                        sem_doencas: true,
-                        pressao_alta: false,
-                        problemas_cardiacos: false,
-                        historico_convulsivo: false,
-                        diabetes: false,
-                        problemas_respiratorios: false,
-                        problemas_renais: false,
-                        problemas_hepaticos: false,
-                        transtorno_psiquiatrico: false,
-                        gestante_lactante: false,
-                        uso_antidepressivos: false,
-                      });
-                    } else {
-                      updateField('sem_doencas', false);
-                    }
-                  }}
-                  className={`w-full flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-all ${
-                    formData.sem_doencas
-                      ? 'bg-primary/10 border-primary text-primary'
-                      : 'bg-background border-border text-muted-foreground hover:border-primary/40'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${
-                    formData.sem_doencas ? 'bg-primary border-primary' : 'border-muted-foreground'
-                  }`}>
-                    {formData.sem_doencas && <Check className="w-3 h-3 text-white" />}
-                  </div>
-                  <span className="font-medium text-sm">Não possuo nenhuma doença ou condição de saúde</span>
-                </button>
-
-                <div className="space-y-3">
-                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                    {formData.sem_doencas ? 'Nenhuma condição selecionada' : 'Selecione as condições que se aplicam a você:'}
-                  </p>
-                  <div className={`grid grid-cols-2 gap-2 transition-opacity ${formData.sem_doencas ? 'opacity-40 pointer-events-none' : ''}`}>
-                    {[
-                      { id: 'pressao_alta', label: 'Pressão Alta', sub: 'Hipertensão', warning: true },
-                      { id: 'problemas_cardiacos', label: 'Prob. Cardíacos', sub: null, warning: true },
-                      { id: 'historico_convulsivo', label: 'Convulsões', sub: 'Histórico', warning: true },
-                      { id: 'diabetes', label: 'Diabetes', sub: null, warning: false },
-                      { id: 'problemas_respiratorios', label: 'Prob. Respiratórios', sub: 'Asma, etc.', warning: false },
-                      { id: 'problemas_renais', label: 'Prob. Renais', sub: null, warning: false },
-                      { id: 'problemas_hepaticos', label: 'Prob. Hepáticos', sub: 'Fígado', warning: false },
-                      { id: 'transtorno_psiquiatrico', label: 'Transtorno Psiq.', sub: null, warning: true },
-                      { id: 'gestante_lactante', label: 'Gestante/Lactante', sub: null, warning: true },
-                      { id: 'uso_antidepressivos', label: 'Antidepressivos', sub: 'Em uso', warning: true },
-                    ].map((item) => {
-                      const isChecked = formData[item.id as keyof AnamneseFormData] as boolean;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            updateField(item.id as keyof AnamneseFormData, !isChecked);
-                            if (!isChecked) updateField('sem_doencas', false);
-                          }}
-                          className={`flex items-start gap-2 p-2.5 rounded-xl border-2 text-left transition-all ${
-                            isChecked
-                              ? item.warning
-                                ? 'bg-destructive/10 border-destructive'
-                                : 'bg-primary/10 border-primary'
-                              : 'bg-background border-border hover:border-primary/30'
-                          }`}
-                        >
-                          <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center mt-0.5 transition-all ${
-                            isChecked
-                              ? item.warning ? 'bg-destructive border-destructive' : 'bg-primary border-primary'
-                              : 'border-muted-foreground/40'
-                          }`}>
-                            {isChecked && <Check className="w-2.5 h-2.5 text-white" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <span className={`text-xs font-medium leading-tight block ${isChecked && item.warning ? 'text-destructive' : isChecked ? 'text-primary' : 'text-foreground'}`}>
-                              {item.label}
-                            </span>
-                            {item.sub && <span className="text-[10px] text-muted-foreground">{item.sub}</span>}
-                            {item.warning && <span className={`text-[9px] font-medium block mt-0.5 ${isChecked ? 'text-destructive/80' : 'text-muted-foreground/50'}`}>⚠ atenção</span>}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {formData.transtorno_psiquiatrico && !formData.sem_doencas && (
-                    <div className="space-y-2 animate-fade-in">
-                      <Label htmlFor="transtorno_qual">Qual transtorno psiquiátrico?</Label>
-                      <Input
-                        id="transtorno_qual"
-                        value={formData.transtorno_psiquiatrico_qual}
-                        onChange={(e) => updateField('transtorno_psiquiatrico_qual', e.target.value)}
-                        placeholder="Descreva o transtorno..."
+                  <Bloco titulo="Saúde emocional" descricao="Marque só se for verdade para você.">
+                    <div className="space-y-2">
+                      <Marcavel
+                        marcado={formData.acompanhamento_psicologico}
+                        rotulo="Faço acompanhamento com psicólogo ou psiquiatra"
+                        onAlternar={() => updateField('acompanhamento_psicologico', !formData.acompanhamento_psicologico)}
+                      />
+                      <Marcavel
+                        marcado={formData.historico_familiar_psiquiatrico}
+                        rotulo="Tenho alguém na família com esquizofrenia, transtorno bipolar ou que já teve psicose"
+                        descricao="Parentes de sangue: pais, irmãos, avós ou tios."
+                        onAlternar={() =>
+                          updateField('historico_familiar_psiquiatrico', !formData.historico_familiar_psiquiatrico)
+                        }
                       />
                     </div>
-                  )}
+                  </Bloco>
 
-                  {formData.uso_antidepressivos && !formData.sem_doencas && (
-                    <div className="space-y-2 animate-fade-in">
-                      <Label htmlFor="tipo_antidepressivo">Qual antidepressivo?</Label>
-                      <Input
-                        id="tipo_antidepressivo"
-                        value={formData.tipo_antidepressivo}
-                        onChange={(e) => updateField('tipo_antidepressivo', e.target.value)}
-                        placeholder="Nome do antidepressivo..."
+                  <Bloco titulo="Remédios, alergias e cirurgias">
+                    <Campo
+                      id="medicamentos"
+                      rotulo="Remédios que você toma"
+                      opcional
+                      dica="Escreva o nome de cada um, inclusive os de uso contínuo e os para dormir. Se não toma nenhum, deixe em branco."
+                    >
+                      <Textarea
+                        id="medicamentos"
+                        value={formData.uso_medicamentos}
+                        onChange={(e) => updateField('uso_medicamentos', e.target.value)}
+                        className="min-h-[80px]"
                       />
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="medicamentos">Outros medicamentos em uso</Label>
-                  <Textarea
-                    id="medicamentos"
-                    value={formData.uso_medicamentos}
-                    onChange={(e) => updateField('uso_medicamentos', e.target.value)}
-                    placeholder="Liste outros medicamentos que você usa regularmente..."
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="alergias">Alergias</Label>
-                  <Textarea
-                    id="alergias"
-                    value={formData.alergias}
-                    onChange={(e) => updateField('alergias', e.target.value)}
-                    placeholder="Liste suas alergias conhecidas ou escreva 'Nenhuma'..."
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="cirurgias">Cirurgias recentes (últimos 6 meses)</Label>
-                  <Textarea
-                    id="cirurgias"
-                    value={formData.cirurgias_recentes}
-                    onChange={(e) => updateField('cirurgias_recentes', e.target.value)}
-                    placeholder="Descreva cirurgias recentes ou escreva 'Nenhuma'..."
-                  />
-                </div>
-              </CardContent>
-            </>
-          )}
-
-          {/* Step 3: Substâncias */}
-          {step === 3 && (
-            <>
-              <CardHeader>
-                <CardTitle className="font-display text-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-warning-subtle flex items-center justify-center shrink-0">
-                    <Pill className="w-5 h-5 text-warning" />
-                  </div>
-                  Uso de Substâncias
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed pt-1">
-                  Substâncias podem interagir com a medicina sagrada. Não há julgamentos aqui — apenas cuidado com a sua segurança e bem-estar.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                {/* Opção de não usar substâncias */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!formData.sem_vicios) {
-                      updateMultipleFields({
-                        sem_vicios: true,
-                        tabaco: false,
-                        alcool: false,
-                        cannabis: false,
-                        tabaco_frequencia: '',
-                        alcool_frequencia: '',
-                        outras_substancias: '',
-                      });
-                    } else {
-                      updateField('sem_vicios', false);
-                    }
-                  }}
-                  className={`w-full flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-all ${
-                    formData.sem_vicios
-                      ? 'bg-primary/10 border-primary text-primary'
-                      : 'bg-background border-border text-muted-foreground hover:border-primary/40'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${
-                    formData.sem_vicios ? 'bg-primary border-primary' : 'border-muted-foreground'
-                  }`}>
-                    {formData.sem_vicios && <Check className="w-3 h-3 text-white" />}
-                  </div>
-                  <span className="font-medium text-sm">Não faço uso de nenhuma substância</span>
-                </button>
-
-                <div className="space-y-3">
-                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                    {formData.sem_vicios ? 'Nenhuma substância selecionada' : 'Selecione as que se aplicam:'}
-                  </p>
-                  <div className={`grid grid-cols-2 gap-2 transition-opacity ${formData.sem_vicios ? 'opacity-40 pointer-events-none' : ''}`}>
-                    {[
-                      { id: 'tabaco', label: 'Tabaco', sub: 'cigarro, charuto...' },
-                      { id: 'alcool', label: 'Bebidas Alcoólicas', sub: null },
-                      { id: 'cannabis', label: 'Cannabis', sub: 'maconha' },
-                    ].map((item) => {
-                      const isChecked = formData[item.id as keyof AnamneseFormData] as boolean;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            updateField(item.id as keyof AnamneseFormData, !isChecked);
-                            if (!isChecked) updateField('sem_vicios', false);
-                            if (isChecked && item.id === 'tabaco') updateField('tabaco_frequencia', '');
-                            if (isChecked && item.id === 'alcool') updateField('alcool_frequencia', '');
-                          }}
-                          className={`flex items-start gap-2 p-2.5 rounded-xl border-2 text-left transition-all ${
-                            isChecked
-                              ? 'bg-primary/10 border-primary'
-                              : 'bg-background border-border hover:border-primary/30'
-                          }`}
-                        >
-                          <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center mt-0.5 transition-all ${
-                            isChecked ? 'bg-primary border-primary' : 'border-muted-foreground/40'
-                          }`}>
-                            {isChecked && <Check className="w-2.5 h-2.5 text-white" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <span className={`text-xs font-medium leading-tight block ${isChecked ? 'text-primary' : 'text-foreground'}`}>
-                              {item.label}
-                            </span>
-                            {item.sub && <span className="text-[10px] text-muted-foreground">{item.sub}</span>}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {formData.tabaco && !formData.sem_vicios && (
-                    <div className="space-y-1.5 animate-fade-in">
-                      <Label className="text-xs">Com que frequência usa tabaco?</Label>
+                    </Campo>
+                    <Campo id="alergias" rotulo="Alergias" opcional>
                       <Input
-                        value={formData.tabaco_frequencia}
-                        onChange={(e) => updateField('tabaco_frequencia', e.target.value)}
-                        placeholder="Ex: 10 cigarros/dia, socialmente..."
+                        id="alergias"
+                        value={formData.alergias}
+                        onChange={(e) => updateField('alergias', e.target.value)}
+                        placeholder="A remédio, alimento ou outra"
                       />
-                    </div>
-                  )}
-
-                  {formData.alcool && !formData.sem_vicios && (
-                    <div className="space-y-1.5 animate-fade-in">
-                      <Label className="text-xs">Com que frequência consome álcool?</Label>
+                    </Campo>
+                    <Campo id="cirurgias" rotulo="Cirurgia nos últimos 6 meses" opcional>
                       <Input
-                        value={formData.alcool_frequencia}
-                        onChange={(e) => updateField('alcool_frequencia', e.target.value)}
-                        placeholder="Ex: socialmente, diariamente..."
+                        id="cirurgias"
+                        value={formData.cirurgias_recentes}
+                        onChange={(e) => updateField('cirurgias_recentes', e.target.value)}
+                        placeholder="Qual e quando"
                       />
-                    </div>
-                  )}
+                    </Campo>
+                  </Bloco>
+                </>
+              )}
 
-                  <div className={`space-y-1.5 ${formData.sem_vicios ? 'opacity-40 pointer-events-none' : ''}`}>
-                    <Label htmlFor="outras" className="text-xs">Outras substâncias</Label>
+              {/* ── Passo 3: Hábitos ── */}
+              {step === 3 && (
+                <Bloco titulo="Você usa alguma destas?" descricao="Não há julgamento aqui. Algumas substâncias interagem com a medicina.">
+                  <div className="space-y-2" role="group" aria-label="Substâncias">
+                    <Marcavel
+                      marcado={formData.tabaco}
+                      rotulo="Tabaco"
+                      descricao="Cigarro, palheiro, narguilé ou vape"
+                      onAlternar={() =>
+                        updateMultipleFields(
+                          formData.tabaco ? { tabaco: false, tabaco_frequencia: '' } : { tabaco: true, sem_vicios: false }
+                        )
+                      }
+                    >
+                      <Frequencia
+                        id="tabaco_frequencia"
+                        rotulo="Com que frequência?"
+                        opcoes={['De vez em quando', 'Toda semana', 'Todo dia']}
+                        valor={formData.tabaco_frequencia ?? ''}
+                        onMudar={(v) => updateField('tabaco_frequencia', v)}
+                      />
+                    </Marcavel>
+                    <Marcavel
+                      marcado={formData.alcool}
+                      rotulo="Bebida alcoólica"
+                      onAlternar={() =>
+                        updateMultipleFields(
+                          formData.alcool ? { alcool: false, alcool_frequencia: '' } : { alcool: true, sem_vicios: false }
+                        )
+                      }
+                    >
+                      <Frequencia
+                        id="alcool_frequencia"
+                        rotulo="Com que frequência?"
+                        opcoes={['Raramente', 'Socialmente', 'Toda semana', 'Todo dia']}
+                        valor={formData.alcool_frequencia ?? ''}
+                        onMudar={(v) => updateField('alcool_frequencia', v)}
+                      />
+                    </Marcavel>
+                    <Marcavel
+                      marcado={formData.cannabis}
+                      rotulo="Cannabis"
+                      descricao="Maconha, de qualquer forma"
+                      onAlternar={() =>
+                        updateMultipleFields(formData.cannabis ? { cannabis: false } : { cannabis: true, sem_vicios: false })
+                      }
+                    />
+                    <Marcavel
+                      marcado={formData.sem_vicios}
+                      rotulo="Não uso nenhuma"
+                      onAlternar={() =>
+                        updateMultipleFields(
+                          formData.sem_vicios
+                            ? { sem_vicios: false }
+                            : {
+                                sem_vicios: true,
+                                tabaco: false,
+                                alcool: false,
+                                cannabis: false,
+                                tabaco_frequencia: '',
+                                alcool_frequencia: '',
+                              }
+                        )
+                      }
+                    />
+                  </div>
+                  <Campo
+                    id="outras"
+                    rotulo="Outras substâncias"
+                    opcional
+                    dica="Qualquer outra que você usou nos últimos meses, inclusive remédio sem receita."
+                  >
                     <Textarea
                       id="outras"
                       value={formData.outras_substancias}
                       onChange={(e) => updateField('outras_substancias', e.target.value)}
-                      placeholder="Descreva outras substâncias que você utiliza ou utilizou recentemente..."
-                      disabled={formData.sem_vicios}
+                      className="min-h-[80px]"
                     />
-                  </div>
-                </div>
-              </CardContent>
-            </>
-          )}
+                  </Campo>
+                </Bloco>
+              )}
 
-          {/* Step 4: Experiência */}
-          {step === 4 && (
-            <>
-              <CardHeader>
-                <CardTitle className="font-display text-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-primary/12 dark:bg-primary/20 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-5 h-5 text-primary" />
-                  </div>
-                  Experiência Espiritual
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed pt-1">Conhecer sua jornada nos ajuda a oferecer o suporte certo antes, durante e após a cerimônia.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const newVal = !formData.ja_consagrou;
-                    updateField('ja_consagrou', newVal);
-                    if (!newVal) {
-                      updateField('quantas_vezes_consagrou', '');
-                      updateField('como_foi_experiencia', '');
-                    }
-                  }}
-                  className={`w-full flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-all ${
-                    formData.ja_consagrou
-                      ? 'bg-primary/12 border-primary'
-                      : 'bg-background border-border hover:border-primary/40 dark:border-primary/50 text-muted-foreground'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${
-                    formData.ja_consagrou ? 'bg-primary border-primary' : 'border-muted-foreground'
-                  }`}>
-                    {formData.ja_consagrou && <Check className="w-3 h-3 text-white" />}
-                  </div>
-                  <div>
-                    <p className={`font-medium text-sm ${formData.ja_consagrou ? 'text-primary' : ''}`}>
-                      Já participei de cerimônias
-                    </p>
-                    <p className="text-xs text-muted-foreground">Ayahuasca ou outras medicinas sagradas</p>
-                  </div>
-                </button>
+              {/* ── Passo 4: Sua caminhada ── */}
+              {step === 4 && (
+                <>
+                  <Bloco titulo="Você já participou de cerimônias?" descricao="Com Ayahuasca ou outras medicinas da floresta.">
+                    <Escolha
+                      rotulo="Experiência com cerimônias"
+                      valor={formData.ja_consagrou ? 'sim' : 'nao'}
+                      onEscolher={(v) =>
+                        updateMultipleFields(
+                          v === 'sim'
+                            ? { ja_consagrou: true }
+                            : { ja_consagrou: false, quantas_vezes_consagrou: '', como_foi_experiencia: '' }
+                        )
+                      }
+                      opcoes={[
+                        { valor: 'nao', rotulo: 'É a primeira vez' },
+                        { valor: 'sim', rotulo: 'Já participei' },
+                      ]}
+                    />
+                    {formData.ja_consagrou ? (
+                      <>
+                        <Campo id="quantas_vezes" rotulo="Mais ou menos quantas vezes?" opcional>
+                          <Input
+                            id="quantas_vezes"
+                            value={formData.quantas_vezes_consagrou}
+                            onChange={(e) => updateField('quantas_vezes_consagrou', e.target.value)}
+                            placeholder="Ex.: umas 5 vezes"
+                          />
+                        </Campo>
+                        <Campo
+                          id="experiencia"
+                          rotulo="Como foram?"
+                          opcional
+                          dica="Se houve algum momento difícil, conte. Ajuda a equipe a estar por perto."
+                        >
+                          <Textarea
+                            id="experiencia"
+                            value={formData.como_foi_experiencia}
+                            onChange={(e) => updateField('como_foi_experiencia', e.target.value)}
+                            className="min-h-[80px]"
+                          />
+                        </Campo>
+                      </>
+                    ) : (
+                      <p className="rounded-xl bg-muted/60 p-3 text-sm leading-relaxed text-foreground/80">
+                        Você vai receber todas as orientações antes da cerimônia. Ninguém espera que você já saiba como funciona.
+                      </p>
+                    )}
+                  </Bloco>
 
-                {formData.ja_consagrou && (
-                  <div className="space-y-4 border-l-2 border-primary/30 dark:border-primary pl-4 ml-2 animate-fade-in">
-                    <div className="space-y-2">
-                      <Label htmlFor="quantas_vezes">Quantas vezes aproximadamente?</Label>
-                      <Input
-                        id="quantas_vezes"
-                        value={formData.quantas_vezes_consagrou}
-                        onChange={(e) => updateField('quantas_vezes_consagrou', e.target.value)}
-                        placeholder="Ex: 5 vezes, mais de 10, primeira vez foi em 2020..."
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="experiencia">Como foram suas experiências?</Label>
+                  <Bloco titulo="O que te traz">
+                    <Campo
+                      id="intencao"
+                      rotulo="Qual é a sua intenção?"
+                      dica="O que você busca, o que te motivou a vir. Pode ser simples."
+                      erro={erroDe('intencao')}
+                    >
                       <Textarea
-                        id="experiencia"
-                        value={formData.como_foi_experiencia}
-                        onChange={(e) => updateField('como_foi_experiencia', e.target.value)}
-                        placeholder="Descreva brevemente como foram suas experiências anteriores, se teve dificuldades, como se sentiu..."
+                        id="intencao"
+                        value={formData.intencao}
+                        onChange={(e) => updateField('intencao', e.target.value)}
+                        className={cn('min-h-[110px]', borda('intencao'))}
                       />
+                    </Campo>
+                    <Campo
+                      id="momento_atual"
+                      rotulo="Como você está chegando?"
+                      opcional
+                      dica="Se está vivendo algo pesado agora, como luto, separação ou uma fase difícil, contar ajuda a equipe a te acolher."
+                    >
+                      <Textarea
+                        id="momento_atual"
+                        value={formData.momento_atual}
+                        onChange={(e) => updateField('momento_atual', e.target.value)}
+                        className="min-h-[80px]"
+                      />
+                    </Campo>
+                  </Bloco>
+
+                  <Bloco titulo="Alimentação">
+                    <Campo
+                      id="restricao_alimentar"
+                      rotulo="Restrição alimentar"
+                      opcional
+                      dica="Para a partilha de alimentos depois da cerimônia."
+                    >
+                      <Input
+                        id="restricao_alimentar"
+                        value={formData.restricao_alimentar}
+                        onChange={(e) => updateField('restricao_alimentar', e.target.value)}
+                        placeholder="Vegana, sem lactose, sem glúten..."
+                      />
+                    </Campo>
+                  </Bloco>
+                </>
+              )}
+
+              {/* ── Passo 5: Termos ── */}
+              {step === 5 && (
+                <>
+                  <div className="rounded-2xl bg-muted/60 p-4">
+                    <p className="text-sm font-semibold text-foreground">Quando a Ayahuasca pede cuidado</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-foreground/80">
+                      <li>Gestantes e lactantes não devem participar</li>
+                      <li>Transtornos psiquiátricos graves requerem consulta prévia</li>
+                      <li>Antidepressivos ISRS são contraindicados com Ayahuasca</li>
+                      <li>Problemas cardíacos graves podem representar riscos</li>
+                      <li>Histórico de convulsões requer avaliação especial</li>
+                    </ul>
+                  </div>
+
+                  <Bloco titulo="Seus compromissos" descricao="Leia cada um. Os quatro são necessários para participar.">
+                    <div className="space-y-2">
+                      {TERMOS.map((t) => (
+                        <Marcavel
+                          key={t.campo}
+                          marcado={formData[t.campo] as boolean}
+                          rotulo={t.titulo}
+                          descricao={t.texto}
+                          onAlternar={() => updateField(t.campo, !(formData[t.campo] as boolean))}
+                        />
+                      ))}
                     </div>
-                  </div>
-                )}
+                  </Bloco>
 
-                {!formData.ja_consagrou && (
-                  <div className="p-4 bg-muted rounded-lg animate-fade-in">
-                    <p className="text-sm text-muted-foreground">
-                      Esta será sua primeira experiência. Não se preocupe, você receberá todas as orientações necessárias antes da cerimônia.
-                    </p>
-                  </div>
-                )}
+                  <Bloco titulo="Uso de imagem" descricao="Opcional. Sem a sua autorização, sua imagem não é usada.">
+                    <Marcavel
+                      marcado={formData.aceite_uso_imagem}
+                      rotulo="Autorizo o uso da minha imagem"
+                      descricao={`Em fotos e vídeos nas redes e materiais da ${APP_CONFIG.name}. Posso pedir para retirar a qualquer momento.`}
+                      onAlternar={() => updateField('aceite_uso_imagem', !formData.aceite_uso_imagem)}
+                    />
+                  </Bloco>
+                </>
+              )}
 
-                <div className="space-y-2">
-                  <Label htmlFor="intencao" className={errors.intencao ? "text-destructive" : ""}>Qual sua intenção ao participar? *</Label>
-                  <Textarea
-                    id="intencao"
-                    value={formData.intencao}
-                    onChange={(e) => updateField('intencao', e.target.value)}
-                    placeholder="O que você busca nesta jornada? Qual sua intenção? O que te motivou a participar?"
-                    className={`min-h-[100px] ${errors.intencao ? "border-destructive focus-visible:ring-destructive" : ""}`}
-                  />
-                  {errors.intencao && <p className="text-xs font-medium text-destructive animate-fade-in">{errors.intencao}</p>}
-                </div>
+              {/* ── Passo 6: Assinatura ── */}
+              {step === 6 && (
+                <>
+                  <Bloco titulo="Confira seus dados">
+                    <dl className="rounded-xl border border-border/70 px-3">
+                      <Linha rotulo="Nome" valor={formData.nome_completo} />
+                      <Linha rotulo={formData.documento_tipo?.toUpperCase() || 'Documento'} valor={formData.documento_valor} />
+                      <Linha rotulo="Nascimento" valor={formatDate(formData.data_nascimento)} />
+                      <Linha rotulo="Telefone" valor={formData.telefone} />
+                      <Linha
+                        rotulo="Emergência"
+                        valor={[formData.nome_contato_emergencia, formData.contato_emergencia].filter(Boolean).join(' · ')}
+                      />
+                    </dl>
+                    <Button type="button" variant="ghost" size="sm" className="h-9 rounded-xl" onClick={() => irPara(1)}>
+                      <Pencil className="mr-2 h-3.5 w-3.5" />
+                      Corrigir dados
+                    </Button>
+                  </Bloco>
 
-                <div className="space-y-2">
-                  <Label htmlFor="restricao_alimentar">Restrições Alimentares</Label>
-                  <Textarea
-                    id="restricao_alimentar"
-                    value={formData.restricao_alimentar}
-                    onChange={(e) => updateField('restricao_alimentar', e.target.value)}
-                    placeholder="Vegetariano, vegano, intolerância a lactose, alergia a glúten, etc. Ou escreva 'Nenhuma'"
-                  />
-                </div>
-              </CardContent>
-            </>
-          )}
-
-          {/* Step 5: Consentimento */}
-          {step === 5 && (
-            <>
-              <CardHeader>
-                <CardTitle className="font-display text-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-success-subtle flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-5 h-5 text-success" />
-                  </div>
-                  Termos e Consentimento
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed pt-1">
-                  Estes são compromissos reais. Por favor, leia cada item com atenção antes de aceitar — eles existem para proteger você.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {/* Resumo de contraindicações */}
-                <div className="p-3 bg-muted/60 rounded-xl border text-xs space-y-1.5">
-                  <p className="font-semibold text-foreground flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-destructive" />
-                    Contraindicações da Ayahuasca:
-                  </p>
-                  <ul className="space-y-0.5 text-muted-foreground list-disc list-inside">
-                    <li>Gestantes e lactantes não devem participar</li>
-                    <li>Transtornos psiquiátricos graves requerem consulta prévia</li>
-                    <li>Antidepressivos ISRS são contraindicados com Ayahuasca</li>
-                    <li>Problemas cardíacos graves podem representar riscos</li>
-                    <li>Histórico de convulsões requer avaliação especial</li>
-                  </ul>
-                </div>
-
-                {/* Cards de aceite */}
-                {[
-                  {
-                    id: 'aceite_contraindicacoes',
-                    field: 'aceite_contraindicacoes' as keyof AnamneseFormData,
-                    icon: AlertTriangle,
-                    title: 'Contraindicações',
-                    text: 'Li e compreendi as contraindicações acima. Caso me enquadre em alguma, comprometo-me a conversar com o facilitador antes da cerimônia.',
-                    error: errors.aceite_contraindicacoes,
-                  },
-                  {
-                    id: 'aceite_livre_vontade',
-                    field: 'aceite_livre_vontade' as keyof AnamneseFormData,
-                    icon: Heart,
-                    title: 'Livre e Espontânea Vontade',
-                    text: 'Declaro que estou participando por livre e espontânea vontade, ciente de que se trata de uma prática espiritual com uso de medicinas sagradas.',
-                    error: errors.aceite_livre_vontade,
-                  },
-                  {
-                    id: 'aceite_termo_responsabilidade',
-                    field: 'aceite_termo_responsabilidade' as keyof AnamneseFormData,
-                    icon: FileText,
-                    title: 'Termo de Responsabilidade',
-                    text: 'Aceito o termo de responsabilidade e me comprometo a seguir as orientações do facilitador durante toda a cerimônia.',
-                    error: errors.aceite_termo_responsabilidade,
-                  },
-                  {
-                    id: 'aceite_permanencia',
-                    field: 'aceite_permanencia' as keyof AnamneseFormData,
-                    icon: Clock,
-                    title: 'Permanência no Templo',
-                    text: 'Declaro que me comprometo a permanecer no templo até que esteja em plenas condições físicas e mentais para sair com segurança, respeitando o tempo necessário para integração da experiência.',
-                    error: errors.aceite_permanencia,
-                  },
-                ].map((term) => {
-                  const isChecked = formData[term.field] as boolean;
-                  const Icon = term.icon;
-                  return (
-                    <div key={term.id}>
+                  <Bloco titulo="Assinatura">
+                    {!formData.assinatura ? (
                       <button
                         type="button"
-                        onClick={() => updateField(term.field, !isChecked)}
-                        className={`w-full flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
-                          isChecked
-                            ? 'bg-success-subtle border-success'
-                            : term.error
-                            ? 'border-destructive bg-destructive/5'
-                            : 'border-border hover:border-success/30 dark:border-success/40 bg-background'
-                        }`}
+                        onClick={() => setIsFullScreenSignature(true)}
+                        className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 text-primary transition-colors hover:bg-primary/10"
                       >
-                        <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${
-                          isChecked ? 'bg-success border-success' : term.error ? 'border-destructive' : 'border-muted-foreground/40'
-                        }`}>
-                          {isChecked && <Check className="w-3 h-3 text-white" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-sm font-semibold mb-0.5 flex items-center gap-1.5 ${isChecked ? 'text-success' : 'text-foreground'}`}>
-                            <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                            {term.title}
-                          </p>
-                          <p className="text-xs text-muted-foreground leading-relaxed">{term.text}</p>
-                        </div>
+                        <PenLine className="h-6 w-6" aria-hidden="true" />
+                        <span className="text-base font-semibold">Assinar</span>
+                        <span className="text-xs text-muted-foreground">A tela gira na horizontal para dar espaço</span>
                       </button>
-                      {term.error && <p className="text-xs text-destructive mt-1 ml-1">{term.error}</p>}
-                    </div>
-                  );
-                })}
-
-                {/* Autorização de Uso de Imagem — opcional, tom diferente */}
-                <div className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  formData.aceite_uso_imagem
-                    ? 'border-warning bg-warning-subtle'
-                    : 'border-border hover:border-warning/30 dark:border-warning/40 bg-background'
-                }`}
-                  onClick={() => updateField('aceite_uso_imagem', !formData.aceite_uso_imagem)}
-                >
-                  <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all ${
-                    formData.aceite_uso_imagem ? 'bg-warning border-warning' : 'border-muted-foreground/40'
-                  }`}>
-                    {formData.aceite_uso_imagem && <Check className="w-3 h-3 text-white" />}
-                  </div>
-                  <div className="flex-1">
-                    <p className={`text-sm font-semibold mb-0.5 flex items-center gap-1.5 ${formData.aceite_uso_imagem ? 'text-warning' : 'text-foreground'}`}>
-                      <Camera className="w-3.5 h-3.5 flex-shrink-0" />
-                      Autorização de Uso de Imagem <span className="text-xs font-normal text-muted-foreground ml-1">(opcional)</span>
-                    </p>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      Autorizo o uso da minha imagem em fotos e vídeos para divulgação nas redes sociais e materiais da Consciência Divinal. Posso solicitar remoção a qualquer momento.
-                    </p>
-                    {!formData.aceite_uso_imagem && (
-                      <p className="text-xs text-muted-foreground/60 mt-1 italic">Caso não autorize, sua imagem não será utilizada.</p>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </>
-          )}
-
-          {/* Step 6: Assinatura e Confirmação */}
-          {step === 6 && (
-            <>
-              <CardHeader>
-                <CardTitle className="font-display text-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-success-subtle flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-5 h-5 text-success" />
-                  </div>
-                  Confirmação e Assinatura
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed pt-1">
-                  Ao assinar, você confirma que todas as informações são verdadeiras e que compreendeu os termos aceitos.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Resumo Rápido para Confirmação */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/30 rounded-xl border text-sm">
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs uppercase tracking-wider font-semibold">Identificação</p>
-                    <p><strong>Nome:</strong> {formData.nome_completo}</p>
-                    <p><strong>{formData.documento_tipo?.toUpperCase()}:</strong> {formData.documento_valor}</p>
-                    <p><strong>Nascimento:</strong> {formatDate(formData.data_nascimento)}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs uppercase tracking-wider font-semibold">Contato</p>
-                    <p><strong>Telefone:</strong> {formData.telefone}</p>
-                    <p><strong>Emergência:</strong> {formData.nome_contato_emergencia} ({formData.contato_emergencia})</p>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <Label>Assinatura Digital *</Label>
-                  
-                  {!formData.assinatura ? (
-                    <Button 
-                      type="button"
-                      variant="outline" 
-                      className="w-full h-32 border-2 border-dashed border-primary/30 bg-primary/5 hover:bg-primary/10 flex flex-col gap-2 transition-all group"
-                      onClick={() => setIsFullScreenSignature(true)}
-                    >
-                      <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <Camera className="w-6 h-6 text-primary" />
-                      </div>
-                      <span className="font-medium text-primary">Clique aqui para assinar</span>
-                      <span className="text-xs text-muted-foreground">(A tela mudará para horizontal para facilitar)</span>
-                    </Button>
-                  ) : (
-                    <div className="relative">
-                      <div className="bg-white rounded-xl border-2 border-primary/20 p-4 flex flex-col items-center shadow-inner overflow-hidden">
-                        <img
-                          src={formData.assinatura}
-                          alt="Sua assinatura"
-                          className="max-h-32 object-contain"
-                        />
-                        <div className="mt-2 w-full border-t border-border pt-2 text-center">
-                          <p className="text-[10px] text-muted-foreground font-mono uppercase">
-                            Assinado digitalmente em {new Date().toLocaleDateString('pt-BR')}
-                          </p>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex justify-center rounded-2xl border border-border bg-white p-4">
+                          <img src={formData.assinatura} alt="Sua assinatura" className="max-h-28 object-contain" />
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-10 flex-1 rounded-xl"
+                            onClick={() => setIsFullScreenSignature(true)}
+                          >
+                            <RotateCcw className="mr-2 h-4 w-4" />
+                            Assinar de novo
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-10 rounded-xl text-muted-foreground"
+                            onClick={() => updateField('assinatura', '')}
+                          >
+                            Apagar
+                          </Button>
                         </div>
                       </div>
-                      <div className="flex gap-2 mt-2 justify-center">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-xs gap-1"
-                          onClick={() => setIsFullScreenSignature(true)}
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Refazer
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          className="text-xs gap-1"
-                          onClick={() => updateField('assinatura', '')}
-                        >
-                          <X className="w-3 h-3" />
-                          Remover
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                    )}
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      Ao assinar, você confirma que as informações são verdadeiras e que leu os compromissos que aceitou.
+                    </p>
+                  </Bloco>
+                </>
+              )}
+            </div>
+          </section>
 
-                <div className="p-4 bg-primary/5 rounded-lg border border-primary/10">
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Ao finalizar, você confirma que todas as informações prestadas são verdadeiras e que 
-                    compreende os termos e responsabilidades aceitos.
-                  </p>
-                </div>
-              </CardContent>
-            </>
-          )}
-
-          {/* Navigation Buttons */}
-          <div className="flex justify-between items-center p-6 pt-2 gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => { setStepDirection('backward'); setStep(Math.max(1, step - 1)); }}
-              disabled={step === 1}
-              className="text-muted-foreground"
-            >
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              Voltar
-            </Button>
-
-            {step < 6 ? (
-              <Button onClick={nextStep} className="gap-2 px-8 shadow-md shadow-primary/20">
+          {/* Navegação */}
+          <div className="mt-4 flex gap-3">
+            {step > 1 ? (
+              <Button variant="outline" className="h-12 flex-1 rounded-xl" onClick={() => irPara(step - 1)}>
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                Voltar
+              </Button>
+            ) : viewMode === 'edit' ? (
+              <Button variant="outline" className="h-12 flex-1 rounded-xl" onClick={() => setViewMode('view')}>
+                Cancelar
+              </Button>
+            ) : null}
+            {step < PASSOS.length ? (
+              <Button className="h-12 flex-[2] rounded-xl" onClick={nextStep}>
                 Continuar
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={handleSubmit} disabled={isLoading || !formData.assinatura} className="gap-2 px-8 shadow-md shadow-primary/20">
+              <Button className="h-12 flex-[2] rounded-xl" onClick={handleSubmit} disabled={isLoading || !formData.assinatura}>
                 {isLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : existingAnamnese ? (
+                  'Salvar alterações'
                 ) : (
-                  <>
-                    {existingAnamnese ? 'Atualizar e Finalizar' : 'Salvar e Finalizar'}
-                    <CheckCircle2 className="w-4 h-4 ml-2" />
-                  </>
+                  'Enviar ficha'
                 )}
               </Button>
             )}
           </div>
-          </Card>
         </div>
-      </div>
+      </PageContainer>
     </>
   );
 };
 
-// Modal de Contraindicação
-const ContraindicacaoModal = ({ 
-  open, 
-  onClose, 
+// ─────────────────────────────────────────────────────────────
+// Conteúdo
+// ─────────────────────────────────────────────────────────────
+
+const PASSOS = [
+  { titulo: 'Dados', descricao: 'Quem é você e quem chamar se precisar.' },
+  { titulo: 'Saúde', descricao: 'A medicina age no corpo inteiro. Responda com sinceridade: isto fica só com a equipe.' },
+  { titulo: 'Hábitos', descricao: 'O que você usa no dia a dia.' },
+  { titulo: 'Caminhada', descricao: 'Sua experiência e o que te traz até aqui.' },
+  { titulo: 'Termos', descricao: 'Compromissos reais, que existem para proteger você.' },
+  { titulo: 'Assinatura', descricao: 'Confira e assine.' },
+] as const;
+
+type CampoBooleano = {
+  [K in keyof AnamneseFormData]: AnamneseFormData[K] extends boolean ? K : never;
+}[keyof AnamneseFormData];
+
+/** `conversar`: marcar pede conversa com o líder antes da cerimônia (mesma
+ *  regra de `hasContraindicacoes`). */
+const CONDICOES: { campo: CampoBooleano; rotulo: string; descricao?: string; conversar?: boolean }[] = [
+  { campo: 'pressao_alta', rotulo: 'Pressão alta', descricao: 'Hipertensão', conversar: true },
+  { campo: 'problemas_cardiacos', rotulo: 'Problema no coração', descricao: 'Arritmia, sopro, infarto ou outro', conversar: true },
+  { campo: 'historico_convulsivo', rotulo: 'Convulsão ou epilepsia', descricao: 'Agora ou em algum momento da vida', conversar: true },
+  { campo: 'diabetes', rotulo: 'Diabetes' },
+  { campo: 'problemas_respiratorios', rotulo: 'Problema respiratório', descricao: 'Asma, bronquite ou outro' },
+  { campo: 'problemas_renais', rotulo: 'Problema nos rins' },
+  { campo: 'problemas_hepaticos', rotulo: 'Problema no fígado' },
+  { campo: 'transtorno_psiquiatrico', rotulo: 'Transtorno psiquiátrico', descricao: 'Com diagnóstico, agora ou no passado', conversar: true },
+  { campo: 'uso_antidepressivos', rotulo: 'Tomo antidepressivo', conversar: true },
+  { campo: 'gestante_lactante', rotulo: 'Estou grávida ou amamentando', conversar: true },
+];
+
+const TERMOS: { campo: CampoBooleano; titulo: string; texto: string }[] = [
+  {
+    campo: 'aceite_contraindicacoes',
+    titulo: 'Li os cuidados acima',
+    texto: 'Se algum deles vale para mim, converso com o facilitador antes da cerimônia.',
+  },
+  {
+    campo: 'aceite_livre_vontade',
+    titulo: 'Venho por vontade própria',
+    texto: 'Sei que é uma prática espiritual com uso de medicinas sagradas e escolho participar.',
+  },
+  {
+    campo: 'aceite_termo_responsabilidade',
+    titulo: 'Sigo as orientações',
+    texto: 'Aceito o termo de responsabilidade e sigo o que o facilitador orientar durante toda a cerimônia.',
+  },
+  {
+    campo: 'aceite_permanencia',
+    titulo: 'Fico até estar bem',
+    texto: 'Só saio do templo quando estiver em plenas condições físicas e mentais, respeitando o tempo da integração.',
+  },
+];
+
+const COMO_CONHECEU = [
+  { valor: 'indicacao', rotulo: 'Indicação de alguém' },
+  { valor: 'instagram', rotulo: 'Instagram' },
+  { valor: 'facebook', rotulo: 'Facebook' },
+  { valor: 'google', rotulo: 'Pesquisa no Google' },
+  { valor: 'youtube', rotulo: 'YouTube' },
+  { valor: 'evento', rotulo: 'Evento ou palestra' },
+  { valor: 'outro', rotulo: 'Outro' },
+];
+
+const rotuloComoConheceu = (valor: string, indicadoPor?: string) => {
+  if (valor === 'indicacao') return `Indicação${indicadoPor ? ` de ${indicadoPor}` : ''}`;
+  return COMO_CONHECEU.find((o) => o.valor === valor)?.rotulo ?? valor;
+};
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  const [year, month, day] = dateStr.split('-');
+  return `${day}/${month}/${year}`;
+};
+
+// ─────────────────────────────────────────────────────────────
+// Peças
+// ─────────────────────────────────────────────────────────────
+
+const Bloco = ({ titulo, descricao, children }: { titulo: string; descricao?: string; children: React.ReactNode }) => (
+  <section className="space-y-4">
+    <div>
+      <h3 className="text-base font-semibold text-foreground">{titulo}</h3>
+      {descricao && <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{descricao}</p>}
+    </div>
+    {children}
+  </section>
+);
+
+const Campo = ({
+  id,
+  rotulo,
+  opcional,
+  dica,
+  erro,
+  children,
+}: {
+  id: string;
+  rotulo: string;
+  opcional?: boolean;
+  dica?: string;
+  erro?: string;
+  children: React.ReactNode;
+}) => (
+  <div className="space-y-1.5">
+    <Label htmlFor={id} className={cn('text-sm font-medium', erro ? 'text-destructive-ink' : 'text-foreground')}>
+      {rotulo}
+      {opcional && <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>}
+    </Label>
+    {dica && <p className="text-xs leading-relaxed text-muted-foreground">{dica}</p>}
+    {children}
+    {erro && (
+      <p role="alert" className="text-xs font-medium text-destructive-ink">
+        {erro}
+      </p>
+    )}
+  </div>
+);
+
+/** Uma linha que se marca e desmarca. Quando marcada, mostra as perguntas
+ *  que dependem dela logo abaixo, no mesmo cartão. */
+const Marcavel = ({
+  marcado,
+  rotulo,
+  descricao,
+  aviso,
+  onAlternar,
+  children,
+}: {
+  marcado: boolean;
+  rotulo: string;
+  descricao?: string;
+  aviso?: string;
+  onAlternar: () => void;
+  children?: React.ReactNode;
+}) => (
+  <div
+    className={cn(
+      'overflow-hidden rounded-xl border transition-colors',
+      marcado ? 'border-primary/50 bg-primary/5' : 'border-border bg-background'
+    )}
+  >
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={marcado}
+      onClick={onAlternar}
+      className="flex min-h-[52px] w-full items-start gap-3 p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          // 5px fixo: o raio do app (10px) deixava a caixa de 20px redonda,
+          // com cara de opção única.
+          'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border-2 transition-colors',
+          marcado ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/50 bg-background'
+        )}
+      >
+        {marcado && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium leading-snug text-foreground">{rotulo}</span>
+        {descricao && <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{descricao}</span>}
+        {marcado && aviso && <span className="mt-1 block text-xs font-medium text-warning">{aviso}</span>}
+      </span>
+    </button>
+    {marcado && children && <div className="space-y-3 border-t border-primary/15 px-3.5 pb-3.5 pt-3">{children}</div>}
+  </div>
+);
+
+const Escolha = ({
+  rotulo,
+  valor,
+  opcoes,
+  onEscolher,
+}: {
+  rotulo: string;
+  valor: string;
+  opcoes: { valor: string; rotulo: string }[];
+  onEscolher: (valor: string) => void;
+}) => (
+  <div role="radiogroup" aria-label={rotulo} className="grid grid-cols-2 gap-2">
+    {opcoes.map((o) => {
+      const ativo = valor === o.valor;
+      return (
+        <button
+          key={o.valor}
+          type="button"
+          role="radio"
+          aria-checked={ativo}
+          onClick={() => onEscolher(o.valor)}
+          className={cn(
+            'h-12 rounded-xl border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            ativo ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border bg-background font-medium text-foreground/80'
+          )}
+        >
+          {o.rotulo}
+        </button>
+      );
+    })}
+  </div>
+);
+
+/** Atalhos de frequência mais um campo livre para quem quer escrever do seu jeito. */
+const Frequencia = ({
+  id,
+  rotulo,
+  opcoes,
+  valor,
+  onMudar,
+}: {
+  id: string;
+  rotulo: string;
+  opcoes: string[];
+  valor: string;
+  onMudar: (valor: string) => void;
+}) => (
+  <div className="space-y-2">
+    <Label htmlFor={id} className="text-sm font-medium text-foreground">
+      {rotulo}
+    </Label>
+    <div className="flex flex-wrap gap-2">
+      {opcoes.map((o) => (
+        <button
+          key={o}
+          type="button"
+          aria-pressed={valor === o}
+          onClick={() => onMudar(valor === o ? '' : o)}
+          className={cn(
+            'h-9 rounded-full border px-3.5 text-sm transition-colors',
+            valor === o ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border bg-background text-foreground/80'
+          )}
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+    <Input id={id} value={valor} onChange={(e) => onMudar(e.target.value)} placeholder="Ou escreva do seu jeito" />
+  </div>
+);
+
+const FotoDocumento = ({
+  lado,
+  url,
+  enviando,
+  onCamera,
+  onGaleria,
+  onRemover,
+}: {
+  lado: string;
+  url: string | null;
+  enviando: boolean;
+  onCamera: () => void;
+  onGaleria: () => void;
+  onRemover: () => void;
+}) => (
+  <div className="space-y-1.5">
+    <p className="text-xs font-medium text-muted-foreground">{lado}</p>
+    <div className="relative flex aspect-[3/2] items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40">
+      {url ? (
+        <>
+          <img src={url} alt={`${lado} do documento`} className="h-full w-full object-cover" />
+          <button
+            type="button"
+            aria-label={`Tirar a foto da ${lado.toLowerCase()}`}
+            onClick={onRemover}
+            className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-background/95 shadow-sm"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </>
+      ) : enviando ? (
+        <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Enviando" />
+      ) : (
+        <div className="flex w-full flex-col gap-1.5 p-2">
+          <button
+            type="button"
+            onClick={onCamera}
+            className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-background text-xs font-medium text-foreground shadow-sm"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            Câmera
+          </button>
+          <button
+            type="button"
+            onClick={onGaleria}
+            className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-background text-xs font-medium text-foreground shadow-sm"
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Galeria
+          </button>
+        </div>
+      )}
+    </div>
+  </div>
+);
+
+const SecaoFicha = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => (
+  <section className="rounded-2xl border border-border/70 bg-card px-4 py-3 sm:px-5">
+    <h2 className="pb-1 pt-1 text-base font-semibold text-foreground">{titulo}</h2>
+    <dl>{children}</dl>
+  </section>
+);
+
+/** Linha de leitura. Sem valor, não aparece: uma ficha cheia de traços
+ *  esconde o que importa. */
+const Linha = ({ rotulo, valor }: { rotulo: string; valor?: string | null }) =>
+  valor ? (
+    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 border-b border-border/60 py-2.5 last:border-0">
+      <dt className="text-sm text-muted-foreground">{rotulo}</dt>
+      <dd className="break-words text-sm font-medium text-foreground">{valor}</dd>
+    </div>
+  ) : null;
+
+// Aviso depois de salvar, quando há contraindicação
+const ContraindicacaoModal = ({
+  open,
+  onClose,
   whatsappUrl,
-  nomeUsuario 
-}: { 
-  open: boolean; 
+  nomeUsuario,
+  lider,
+}: {
+  open: boolean;
   onClose: () => void;
   whatsappUrl: string;
   nomeUsuario: string;
+  lider: string;
 }) => (
   <Dialog open={open} onOpenChange={onClose}>
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2 text-warning">
-          <AlertTriangle className="w-5 h-5" />
-          Atenção: Contraindicações Identificadas
-        </DialogTitle>
-        <DialogDescription className="text-left pt-2">
-          Olá, {nomeUsuario?.split(' ')[0] || 'participante'}! Sua ficha foi salva com sucesso.
+        <DialogTitle>Sua ficha foi salva</DialogTitle>
+        <DialogDescription className="pt-1 text-left">
+          {nomeUsuario?.split(' ')[0] || 'Olá'}, algumas respostas pedem uma conversa com {lider} antes de você se
+          inscrever numa cerimônia.
         </DialogDescription>
       </DialogHeader>
-      
-      <div className="space-y-4 py-2">
-        <p className="text-sm text-muted-foreground">
-          Identificamos que você possui algumas condições de saúde que podem representar 
-          <strong> contraindicações</strong> para participação nas cerimônias.
-        </p>
-        
-        <div className="p-4 bg-warning-subtle border border-warning/30 dark:border-warning rounded-lg">
-          <p className="text-sm text-warning">
-            <strong>Importante:</strong> Antes de se inscrever em qualquer cerimônia, 
-            é necessário conversar com nosso líder facilitador <strong>Raimundo Ferreira Lima</strong> 
-            para avaliar sua situação e garantir sua segurança.
-          </p>
-        </div>
-        
-        <p className="text-sm text-muted-foreground">
-          Clique no botão abaixo para iniciar uma conversa pelo WhatsApp:
-        </p>
-      </div>
-      
-      <DialogFooter className="flex-col sm:flex-row gap-2">
-        <Button variant="outline" onClick={onClose}>
-          Entendi
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        A conversa não impede sua participação. Ela serve para {lider} entender sua situação e cuidar da sua segurança.
+      </p>
+      <DialogFooter className="flex-col gap-2 sm:flex-row">
+        <Button variant="outline" className="h-11 rounded-xl" onClick={onClose}>
+          Depois
         </Button>
-        <Button 
-          className="gap-2 bg-success hover:bg-success"
-          onClick={() => window.open(whatsappUrl, '_blank')}
-        >
-          <MessageCircle className="w-4 h-4" />
-          Falar com Raimundo
+        <Button className="h-11 rounded-xl" onClick={() => window.open(whatsappUrl, '_blank')}>
+          <MessageCircle className="mr-2 h-4 w-4" />
+          Falar com {lider}
         </Button>
       </DialogFooter>
     </DialogContent>

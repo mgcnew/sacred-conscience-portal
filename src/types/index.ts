@@ -53,6 +53,9 @@ export interface Anamnese {
   uso_medicamentos: string | null;
   alergias: string | null;
   cirurgias_recentes?: string | null;
+  outras_condicoes?: string | null;
+  historico_familiar_psiquiatrico?: boolean | null;
+  acompanhamento_psicologico?: boolean | null;
   // Substâncias
   sem_vicios?: boolean | null;
   tabaco?: boolean | null;
@@ -67,6 +70,7 @@ export interface Anamnese {
   como_foi_experiencia?: string | null;
   intencao?: string | null;
   restricao_alimentar?: string | null;
+  momento_atual?: string | null;
   // Como conheceu
   como_conheceu?: string | null;
   indicado_por?: string | null;

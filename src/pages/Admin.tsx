@@ -1255,6 +1255,23 @@ const Admin: React.FC = () => {
                                             </div>
                                           </div>
 
+                                          {/* Perguntas novas da ficha (dez/2026) */}
+                                          {(selectedAnamnese.outras_condicoes ||
+                                            selectedAnamnese.acompanhamento_psicologico ||
+                                            selectedAnamnese.historico_familiar_psiquiatrico) && (
+                                            <div className="space-y-1 text-sm">
+                                              {selectedAnamnese.outras_condicoes && (
+                                                <p><span className="text-muted-foreground">Outra condição:</span> {selectedAnamnese.outras_condicoes}</p>
+                                              )}
+                                              {selectedAnamnese.acompanhamento_psicologico && (
+                                                <p>Faz acompanhamento com psicólogo ou psiquiatra</p>
+                                              )}
+                                              {selectedAnamnese.historico_familiar_psiquiatrico && (
+                                                <p>Tem na família esquizofrenia, transtorno bipolar ou psicose</p>
+                                              )}
+                                            </div>
+                                          )}
+
                                           {/* Cirurgias */}
                                           {selectedAnamnese.cirurgias_recentes && (
                                             <div>
@@ -1293,6 +1310,13 @@ const Admin: React.FC = () => {
                                               )}
                                             </div>
                                           </div>
+
+                                          {selectedAnamnese.momento_atual && (
+                                            <div>
+                                              <h4 className="font-medium text-sm mb-1 text-primary">Como está chegando</h4>
+                                              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{selectedAnamnese.momento_atual}</p>
+                                            </div>
+                                          )}
 
                                           {/* Intenção e Restrições */}
                                           {(selectedAnamnese.intencao || selectedAnamnese.restricao_alimentar) && (
