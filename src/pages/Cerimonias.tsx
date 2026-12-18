@@ -22,6 +22,8 @@ import ListaPresentes from '@/components/cerimonias/ListaPresentes';
 import { useCerimoniasFuturas, useVagasPorCerimonia, useMinhasInscricoes, useMinhaListaEspera, useEntrarListaEspera, useSairListaEspera, useMeuPerfil } from '@/hooks/queries';
 import { useTemAlgumaPermissao } from '@/hooks/queries/usePermissoes';
 import { AdminFab } from '@/components/ui/admin-fab';
+import { FilterChips } from '@/components/ui/filter-chips';
+import { medicinaDoTexto } from '@/constants/medicinas';
 import { parseDateString } from '@/lib/date-utils';
 import type { Cerimonia } from '@/types';
 
@@ -126,8 +128,10 @@ const Cerimonias: React.FC = () => {
   const [loadingCerimoniaId, setLoadingCerimoniaId] = useState<string | null>(null);
 
   // Filtros
-  const [selectedConsagracao, setSelectedConsagracao] = useState('todas');
-  const [selectedMes, setSelectedMes] = useState('todos');
+  // Um filtro só, por medicina. Havia também nome da cerimônia e mês, em
+  // duas caixas de seleção: informação demais para uma agenda que costuma
+  // ter poucas datas, e a data já está em cada card.
+  const [selectedMedicina, setSelectedMedicina] = useState('todas');
 
   const { data: cerimonias, isLoading } = useCerimoniasFuturas();
 
@@ -158,32 +162,24 @@ const Cerimonias: React.FC = () => {
   const { data: meuPerfil } = useMeuPerfil(user?.id);
 
   // Extrair nomes de consagrações únicos para o filtro
-  const consagracoesUnicas = useMemo(() => {
+  const medicinaDe = (c: { medicina_principal: string | null }) =>
+    medicinaDoTexto(c.medicina_principal)?.nome ?? null;
+
+  const filtrosMedicina = useMemo(() => {
     if (!cerimonias) return [];
-    const nomes = cerimonias
-      .map(c => c.nome)
-      .filter((n): n is string => !!n);
-    return [...new Set(nomes)].sort();
+    const contagem = new Map<string, number>();
+    cerimonias.forEach(c => {
+      const m = medicinaDe(c);
+      if (m) contagem.set(m, (contagem.get(m) ?? 0) + 1);
+    });
+    return [...contagem.entries()].map(([value, count]) => ({ value, label: value, count }));
   }, [cerimonias]);
 
-  // Aplicar filtros
   const cerimoniasFiltradas = useMemo(() => {
     if (!cerimonias) return [];
-    return cerimonias.filter(c => {
-      // Filtro por nome da consagração
-      if (selectedConsagracao !== 'todas' && c.nome !== selectedConsagracao) {
-        return false;
-      }
-      // Filtro por mês
-      if (selectedMes !== 'todos') {
-        const mesCerimonia = parseDateString(c.data).getMonth() + 1;
-        if (mesCerimonia !== parseInt(selectedMes)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [cerimonias, selectedConsagracao, selectedMes]);
+    if (selectedMedicina === 'todas') return cerimonias;
+    return cerimonias.filter(c => medicinaDe(c) === selectedMedicina);
+  }, [cerimonias, selectedMedicina]);
 
   // Mapear lista de espera para formato esperado pelo componente
   const listaEsperaFormatada = useMemo(() => {
@@ -308,11 +304,6 @@ const Cerimonias: React.FC = () => {
     sairListaEspera.mutate({ userId: user.id, cerimoniaId });
   }, [user?.id, sairListaEspera]);
 
-  const handleClearFilters = useCallback(() => {
-    setSelectedConsagracao('todas');
-    setSelectedMes('todos');
-  }, []);
-
   const handleCancelarInscricao = useCallback((id: string) => {
     setLoadingCerimoniaId(id);
     cancelarMutation.mutate(id);
@@ -436,46 +427,16 @@ const Cerimonias: React.FC = () => {
         </div>
 
         <TabsContent value="proximas">
-          {/* Compact inline filters */}
-          <div className="flex flex-wrap items-center gap-2 mb-5">
-            {consagracoesUnicas.length > 0 && (
-              <select
-                value={selectedConsagracao}
-                onChange={e => setSelectedConsagracao(e.target.value)}
-                className="h-8 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
-              >
-                <option value="todas">Todas as medicinas</option>
-                {consagracoesUnicas.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            )}
-            <select
-              value={selectedMes}
-              onChange={e => setSelectedMes(e.target.value)}
-              className="h-8 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
-            >
-              <option value="todos">Todos os meses</option>
-              {['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].map((m, i) => (
-                <option key={i+1} value={String(i+1)}>{m}</option>
-              ))}
-            </select>
-            {(selectedConsagracao !== 'todas' || selectedMes !== 'todos') && (
-              <button
-                onClick={handleClearFilters}
-                className="h-8 rounded-full border border-border bg-background px-3 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                ✕ Limpar
-              </button>
-            )}
-            <span className="ml-auto text-xs text-muted-foreground">
-              {cerimoniasFiltradas.length === 0
-                ? 'Nenhuma cerimônia'
-                : cerimoniasFiltradas.length === 1
-                  ? '1 cerimônia'
-                  : `${cerimoniasFiltradas.length} cerimônias`}
-            </span>
-          </div>
+          {/* Só aparece quando há escolha a fazer: duas medicinas ou mais. */}
+          {filtrosMedicina.length > 1 && (
+            <FilterChips
+              label="Filtrar por medicina"
+              className="mb-5"
+              value={selectedMedicina}
+              onChange={setSelectedMedicina}
+              options={[{ value: 'todas', label: 'Todas', count: cerimonias?.length ?? 0 }, ...filtrosMedicina]}
+            />
+          )}
           <CerimoniasLista
             cerimonias={cerimoniasFiltradas}
             minhasInscricoes={minhasInscricoes}
